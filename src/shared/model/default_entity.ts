@@ -3,6 +3,7 @@ import {
   CreateDateColumn,
   UpdateDateColumn,
   BaseEntity,
+  DeleteDateColumn,
 } from 'typeorm';
 
 export abstract class DefaultEntity extends BaseEntity {
@@ -15,6 +16,6 @@ export abstract class DefaultEntity extends BaseEntity {
   @UpdateDateColumn({ type: 'timestamp', name: 'updated_at' })
   updatedAt: Date;
 
-  @UpdateDateColumn({ type: 'timestamp', name: 'deleted_at', nullable: true })
+  @DeleteDateColumn({ type: 'timestamp', name: 'deleted_at', nullable: true })
   deletedAt: Date;
 }
