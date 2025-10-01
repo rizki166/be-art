@@ -1,3 +1,4 @@
+ENV_FILE=.env
 # Path ke data-source
 DATA_SOURCE=src/core/data_source.ts
 MIGRATION_DIR=./src/core/migrations
