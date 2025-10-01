@@ -7,11 +7,12 @@ import { ValidationPipe } from '@nestjs/common';
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
   app.enableCors({
-    origin: true, // atau '*' kalau tanpa credentials
+    origin: true,
     methods: 'GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS',
-    allowedHeaders: '*',
+    allowedHeaders: ['*'], // explicit array
     credentials: true,
   });
+
   app.useGlobalInterceptors(new SuccessResponseInterceptor());
   app.useGlobalFilters(new FailedResponseInterceptor());
   app.useGlobalPipes(
