@@ -1,0 +1,34 @@
+image: debian:stable-slim
+
+stages:
+  - deploy
+
+before_script:
+  - apt-get update -y
+  - apt-get install -y curl
+
+.deploy_template: &deploy_template
+  stage: deploy
+  script:
+    - echo "Deploying $DEPLOY_ENV via API..."
+    - >
+      curl --no-progress-meter -X POST "https://automation.lugu.id/api/queue" \
+        -H "Content-Type: application/json" \
+        -H "Authorization: Bearer $TOKEN_AUTOMATION" \
+        -d '{"name":"Deploy Backend Mila-Pilates '$DEPLOY_ENV'","command":"ssh adminlugu@lugu.id \"cd public_html/client/mira_pilates/backend/'$DEPLOY_PATH' && git pull && make deploy\"","description":"Deploy triggered from GitLab CI","discord_webhook_url":"'$DISCORD_WEBHOOK_URL'","isRoot":false,"status":"pending"}'
+
+deploy_main:
+  <<: *deploy_template
+  variables:
+    DEPLOY_ENV: 'Production'
+    DEPLOY_PATH: 'prod'
+  only:
+    - main
+
+deploy_develop:
+  <<: *deploy_template
+  variables:
+    DEPLOY_ENV: 'Development'
+    DEPLOY_PATH: 'dev'
+  only:
+    - develop

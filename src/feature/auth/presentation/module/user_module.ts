@@ -12,10 +12,6 @@ import { UserController } from '../controller/user_controller';
   providers: [
     UserService,
     CurrentUserProvider,
-    // {
-    //   provide: APP_GUARD,
-    //   useClass: AuthGuard, // ⬅️ otomatis jalan di UserModule
-    // },
     {
       provide: USER_REPOSITORY, // token (interface)
       useClass: UserRepositoryImpl, // implementasi
