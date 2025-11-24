@@ -1,14 +1,19 @@
-import { Entity, Column } from 'typeorm';
+import { Entity, Column, OneToMany } from 'typeorm';
 import { DefaultEntity } from '../../../../../shared/model/default_entity';
 import { UserRole } from '../enum/user_role';
+import { CreditEntity } from '../../../../credits/domain/model/entities/credits_entity';
+import { BookingClassEntity } from '../../../../booking/domain//model/entities/booking_entity';
 
 @Entity('users')
 export class UserEntity extends DefaultEntity {
-  @Column()
-  name: string;
+  @Column({ nullable: true })
+  name?: string;
 
-  @Column()
-  username: string;
+  @Column({ nullable: true })
+  email?: string;
+
+  @Column({ nullable: true })
+  username?: string;
 
   @Column()
   password: string;
@@ -22,4 +27,11 @@ export class UserEntity extends DefaultEntity {
 
   @Column({ default: true, name: 'is_active' })
   isActive: boolean;
+
+
+  @OneToMany(() => CreditEntity, (credit) => credit.user)
+  credits: CreditEntity[];
+
+  @OneToMany(() => BookingClassEntity, (booking) => booking.user)
+  bookings: BookingClassEntity[];
 }

@@ -2,29 +2,32 @@ import { UserEntity } from '../entities/user_entity';
 import { UserRole } from '../enum/user_role';
 
 export class UserResponse {
-  id: number | null;
-  name: string | null;
-  username: string | null;
-  password: string | null;
-  role: UserRole | null;
-  isActive: boolean | null;
-  createdAt: Date | null;
-  updatedAt: Date | null;
-  deletedAt: Date | null;
+  id?: number;
+  name?: string;
+  email?: string;
+  username?: string;
+  password?: string;
+  role?: UserRole;
+  isActive?: boolean;
+  createdAt?: Date;
+  updatedAt?: Date;
+  deletedAt?: Date;
 
   constructor(
-    id: number | null,
-    name: string | null,
-    username: string | null,
-    password: string | null,
-    role: UserRole | null,
-    isActive: boolean | null,
-    createdAt: Date | null,
-    updatedAt: Date | null,
-    deletedAt: Date | null,
+    id?: number,
+    name?: string,
+    email?: string,
+    username?: string,
+    password?: string,
+    role?: UserRole,
+    isActive?: boolean,
+    createdAt?: Date,
+    updatedAt?: Date,
+    deletedAt?: Date,
   ) {
     this.id = id;
     this.name = name;
+    this.email = email;
     this.username = username;
     this.password = password;
     this.role = role;
@@ -39,6 +42,7 @@ export class UserResponse {
     return new UserResponse(
       user.id,
       user.name,
+      user.email,
       user.username,
       user.password,
       UserRole.fromString(user.role),
@@ -48,36 +52,22 @@ export class UserResponse {
       user.deletedAt,
     );
   }
-
   static convertListFromEntities(users: UserEntity[]): UserResponse[] {
     return users.map((user) => this.convertFromEntity(user)!);
   }
 
   get toMap(): Record<string, any> {
     return {
-      id: this.id,
-      name: this.name,
-      username: this.username,
-      password: this.password,
-      role: this.role,
-      isActive: this.isActive,
-      createdAt: this.createdAt,
-      updatedAt: this.updatedAt,
-      deletedAt: this.deletedAt,
+      id: this.id ?? null,
+      name: this.name ?? null,
+      email: this.email ?? null,
+      username: this.username ?? null,
+      password: this.password ?? null,
+      role: this.role ?? null,
+      isActive: this.isActive ?? null,
+      createdAt: this.createdAt ?? null,
+      updatedAt: this.updatedAt ?? null,
+      deletedAt: this.deletedAt ?? null,
     };
-  }
-
-  static fromMap(user: any): UserResponse {
-    return new UserResponse(
-      user.id,
-      user.name,
-      user.username,
-      user.password,
-      UserRole.fromString(user.role),
-      user.isActive,
-      user.createdAt,
-      user.updatedAt,
-      user.deletedAt,
-    );
   }
 }

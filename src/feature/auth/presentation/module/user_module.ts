@@ -17,7 +17,7 @@ import { UserController } from '../controller/user_controller';
       useClass: UserRepositoryImpl, // implementasi
     },
   ],
-  exports: [UserService],
+  exports: [UserService, USER_REPOSITORY],
   controllers: [UserController], // aktifkan kalau sudah bikin controller
 })
 export class UserModule {}

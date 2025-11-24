@@ -7,18 +7,20 @@ export class AuthController {
 
   @HttpCode(HttpStatus.OK)
   @Post('login')
-  login(@Body() signInDto: Record<string, any>) {
-    return this.authService.login(signInDto.username, signInDto.password);
+  async login(@Body() body: { email: string; password: string }) {
+    return this.authService.login(body.email, body.password);
   }
+
   @HttpCode(HttpStatus.OK)
   @Post('register')
   async register(@Body() signInDto: Record<string, any>) {
     const result = await this.authService.register({
-      name: signInDto.name,
-      username: signInDto.username,
+      username: signInDto.username ?? null,
+      email: signInDto.email,
       password: signInDto.password,
       role: signInDto.role ?? null,
     });
+
     return result;
   }
 }

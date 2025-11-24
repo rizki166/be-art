@@ -1,0 +1,18 @@
+import { BookingClassEntity } from '../model/entities/booking_entity';
+
+export const BOOKING_CLASS_REPOSITORY = 'BOOKING_CLASS_REPOSITORY';
+
+export interface BookingClassRepository {
+  findAll(): Promise<BookingClassEntity[]>;
+  findById(id: number): Promise<BookingClassEntity | null>;
+  findByUserId(userId: number): Promise<BookingClassEntity[]>;
+  findByClassId(classId: number): Promise<BookingClassEntity[]>;
+  findUserBookingInClass(
+    userId: number,
+    classId: number,
+  ): Promise<BookingClassEntity | null>;
+
+  create(data: Partial<BookingClassEntity>): BookingClassEntity;
+  save(entity: BookingClassEntity): Promise<BookingClassEntity>;
+  removeById(id: number): Promise<void>;
+}

@@ -1,0 +1,67 @@
+import {
+  Controller,
+  Post,
+  Body,
+  UseGuards,
+  Req,
+  Get,
+  Param,
+  Delete,
+  Put,
+} from '@nestjs/common';
+import { Request } from 'express';
+// import { AuthGuard } from 'src/feature/auth/presentation/guard/auth_guard';
+import { TimetablesService } from '../../application/timetables_service';
+import { CreateTimetablesRequest } from '../../domain/model/request/timetables_request';
+import { ClassEntity } from '../../domain/model/entities/timetables_entity';
+
+interface AuthenticatedRequest extends Request {
+  user?: any;
+}
+
+@Controller('api/timetables')
+export class TimeTablesController {
+  constructor(private readonly timetablesService: TimetablesService) {}
+
+  // @UseGuards(AuthGuard)
+  // @Post()
+  // // async createPayment(
+  // //   @Body() dto: CreateTimetablesRequest,
+  // //   @Req() req: AuthenticatedRequest,
+  // // ) {
+  // //   const userId = req.user?.id;
+  // //   const result = await this.timetablesService.createPayment(userId, dto);
+
+  // //   return {
+  // //     status: true,
+  // //     message: 'Payment created successfully',
+  // //     data: result,
+  // //   };
+  // // }
+  @Get('all')
+  getTimetable() {
+    return this.timetablesService.findAll();
+  }
+  @Get(':id')
+  getTimetableById(@Param('id') id: number) {
+    return this.timetablesService.findById(id);
+  }
+  @Delete(':id')
+  deleteTimetable(@Param('id') id: number) {
+    return this.timetablesService.removeById(id);
+  }
+  @Put(':id')
+  updateTimetable(@Param('id') id: number, @Body() data: any) {
+    return this.timetablesService.update(data, id);
+  }
+
+  @Post('create')
+  async create(@Body() data: CreateTimetablesRequest) {
+    const payload: Partial<ClassEntity> = {
+      ...data,
+      date: new Date(data.date),
+    };
+
+    return this.timetablesService.create(payload);
+  }
+}
