@@ -27,34 +27,34 @@ export class UserController {
     return await this.userService.findById(parseInt(id, 10));
   }
 
-  @HttpCode(HttpStatus.OK)
-  @Post('update/:id')
-  async update(
-    @Param('id') id: string,
-    @Body() signInDto: Record<string, any>,
-  ) {
-    const result = await this.userService.update(parseInt(id, 10), {
-      name: signInDto.name,
-      username: signInDto.username,
-      password: signInDto.password,
-      role: signInDto.role ?? null,
-    });
-    return result;
-  }
+  // @HttpCode(HttpStatus.OK)
+  // @Post('update/:id')
+  // async update(
+  //   @Param('id') id: string,
+  //   @Body() signInDto: Record<string, any>,
+  // ) {
+  //   const result = await this.userService.update(parseInt(id, 10), {
+  //     // name: signInDto.name,
+  //     username: signInDto.username,
+  //     password: signInDto.password,
+  //     role: signInDto.role ?? null,
+  //   });
+  //   return result;
+  // }
 
-  @HttpCode(HttpStatus.OK)
-  @Post('update/self/:id')
-  async updateSelf(@Body() signInDto: Record<string, any>) {
-    const user: UserResponse | null = this.userService.findMe();
-    if (!user || !user.id) {
-      throw new Error('User not found');
-    }
-    const result = await this.userService.update(user!.id!, {
-      name: signInDto.name,
-      username: signInDto.username,
-      password: signInDto.password,
-      role: signInDto.role ?? null,
-    });
-    return result;
-  }
+  // @HttpCode(HttpStatus.OK)
+  // @Post('update/self/:id')
+  // async updateSelf(@Body() signInDto: Record<string, any>) {
+  //   const user: UserResponse | null = this.userService.findMe();
+  //   if (!user || !user.id) {
+  //     throw new Error('User not found');
+  //   }
+  //   const result = await this.userService.update(user!.id!, {
+  //     // name: signInDto.name,
+  //     username: signInDto.username,
+  //     password: signInDto.password,
+  //     role: signInDto.role ?? null,
+  //   });
+  //   return result;
+  // }
 }

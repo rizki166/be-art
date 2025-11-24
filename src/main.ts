@@ -3,11 +3,22 @@ import { AppModule } from './shared/module/app_module';
 import { FailedResponseInterceptor } from './shared/interceptor/failed_response_interceptor';
 import { SuccessResponseInterceptor } from './shared/interceptor/success_response_interceptor';
 import { ValidationPipe } from '@nestjs/common';
-
+import { join } from 'path';
+import { NestExpressApplication } from '@nestjs/platform-express';
+import * as fs from 'fs';
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  const uploadPath = join(__dirname, '..', 'uploads');
+  if (!fs.existsSync(uploadPath)) {
+    fs.mkdirSync(uploadPath, { recursive: true });
+  }
+
+  app.useStaticAssets(uploadPath, {
+    prefix: '/uploads/',
+  });
+
   app.enableCors({
-    origin: true, // atau array domain kalau mau restrict
+    origin: true, 
     methods: 'GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS',
     allowedHeaders: [
       'Content-Type',
@@ -27,6 +38,12 @@ async function bootstrap() {
       whitelist: true,
     }),
   );
-  await app.listen(process.env.PORT ?? 3000);
+  console.log('Database name:', process.env.DATABASE_NAME);
+  const port = process.env.PORT || 3000;
+  ;
+  await app.listen(port);
+
+  // console.log(app.listen(3000));
+  // console.log('🚀 Server started on port 3000');
 }
 bootstrap();

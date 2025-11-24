@@ -22,14 +22,17 @@ export class UserRepositoryImpl implements UserRepository {
     private readonly currentUser: CurrentUserProvider,
   ) {}
 
-  // Running Transaction Interceptor
   private get repo(): Repository<UserEntity> {
     const manager = getEntityManager(this.baseRepo.manager);
     return manager.getRepository(UserEntity);
   }
+  k;
 
   findMe(): UserResponse | null {
     return this.currentUser.user;
+  }
+  findByEmail(email: string): Promise<UserEntity | null> {
+    return this.repo.findOne({ where: { email } });
   }
 
   async findById(id: number): Promise<UserEntity | null> {
@@ -74,5 +77,9 @@ export class UserRepositoryImpl implements UserRepository {
 
   async removeById(id: number): Promise<void> {
     await this.repo.softDelete(id);
+  }
+
+  async save(data: UserEntity): Promise<UserEntity> {
+    return this.repo.save(data);
   }
 }

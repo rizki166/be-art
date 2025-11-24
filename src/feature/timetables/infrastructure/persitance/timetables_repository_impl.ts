@@ -1,0 +1,47 @@
+import { Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { LessThan, Repository } from 'typeorm';
+import { ClassEntity } from '../../domain/model/entities/timetables_entity';
+import { TimetablesRepository } from '../../domain/repository/timetables_repository';
+
+@Injectable()
+export class TimetablesRepositoryImpl implements TimetablesRepository {
+  constructor(
+    @InjectRepository(ClassEntity)
+    private readonly repo: Repository<ClassEntity>,
+  ) {}
+
+  findAll(): Promise<ClassEntity[]> {
+    return this.repo.find();
+  }
+
+  findById(id: number): Promise<ClassEntity | null> {
+    return this.repo.findOne({ where: { id } });
+  }
+
+  // findByName(name: string): Promise<ClassEntity  | null> {
+  //   return this.repo.findOne({ where: { transaction_id: name } });
+  // }
+
+  create(data: Partial<ClassEntity>): ClassEntity {
+    return this.repo.create(data);
+  }
+
+  save(data: ClassEntity): Promise<ClassEntity> {
+    return this.repo.save(data);
+  }
+
+  update(data: ClassEntity, id: number): Promise<ClassEntity | null> {
+    return this.repo.save({ ...data, id });
+  }
+
+  async removeById(id: number): Promise<void> {
+    await this.repo.delete(id);
+  }
+  async markCompletedBefore(date: Date): Promise<void> {
+    await this.repo.update(
+      { date: LessThan(date), status: 'active' },
+      { status: 'completed', updated_at: new Date() },
+    );
+  }
+}

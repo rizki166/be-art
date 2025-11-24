@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+  import { Inject, Injectable } from '@nestjs/common';
 import { UserEntity } from '../domain/model/entities/user_entity';
 import {
   USER_REPOSITORY,
@@ -16,6 +16,9 @@ export class UserService {
 
   findMe(): UserResponse | null {
     return this.usersRepository.findMe();
+  }
+  findByEmail(email: string): Promise<UserEntity | null> {
+    return this.usersRepository.findByEmail(email);
   }
 
   async findAll(): Promise<UserResponse[]> {

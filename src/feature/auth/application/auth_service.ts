@@ -1,5 +1,6 @@
 import {
   BadGatewayException,
+  BadRequestException,
   Injectable,
   NotFoundException,
   UnauthorizedException,
@@ -20,41 +21,60 @@ export class AuthService {
   ) {}
 
   async login(
-    username: string,
+    email: string,
     password: string,
-  ): Promise<{ access_token: string; user: UserResponse }> {
-    const user = await this.usersService.findByUsername(username);
+  ): Promise<{ access_token: string; user: UserEntity }> {
+    const user = await this.usersService.findByEmail(email);
     if (!user) {
-      throw new NotFoundException("User doesn't exist");
+      throw new NotFoundException("Email doesn't exist");
     }
-    if (!(await EncryptExt.comparePassword(password, user.password ?? ''))) {
+
+    const match = await EncryptExt.comparePassword(
+      password,
+      user.password ?? '',
+    );
+    if (!match) {
       throw new UnauthorizedException('Invalid credentials');
     }
 
+    const payload = {
+      id: user.id,
+      email: user.email,
+      role: user.role,
+    };
+
     return {
-      access_token: await this.jwtService.signAsync(user.toMap, {
-        secret: jwtConstants.secret,
-        // expiresIn: '1h',
+      access_token: await this.jwtService.signAsync(payload, {
+        secret: process.env.JWT_SECRET,
       }),
       user: user,
     };
   }
 
-  async register(
-    data: RegisterUserRequest,
-  ): Promise<{ access_token: string; user: UserResponse }> {
-    const find = await this.usersService.findByUsername(data.username);
-    if (find) {
-      throw new NotFoundException('User Already Exist');
+  async register(data: RegisterUserRequest) {
+    if (!data.username && !data.email) {
+      throw new BadRequestException('Email or username is required');
     }
+
+    if (data.username) {
+      const exists = await this.usersService.findByUsername(data.username);
+      if (exists) throw new NotFoundException('Username already exists');
+    }
+
+    if (data.email) {
+      const existsEmail = await this.usersService.findByEmail(data.email);
+      if (existsEmail) throw new NotFoundException('Email already exists');
+    }
+
     const user = await this.usersService.create(data);
+
     if (!user) {
       throw new BadGatewayException('Error Creating User');
     }
+
     return {
       access_token: await this.jwtService.signAsync(user.toMap, {
-        secret: jwtConstants.secret,
-        // expiresIn: '1h',
+        secret: process.env.JWT_SECRET,
       }),
       user: user,
     };

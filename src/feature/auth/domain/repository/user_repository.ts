@@ -11,4 +11,6 @@ export interface UserRepository {
   create(data: RegisterUserRequest): Promise<UserEntity | null>;
   update(data: RegisterUserRequest, id: number): Promise<UserEntity | null>;
   removeById(id: number): Promise<void>;
+  findByEmail(email: string): Promise<UserEntity | null>;
+  save(data: UserEntity): Promise<UserEntity>;
 }
