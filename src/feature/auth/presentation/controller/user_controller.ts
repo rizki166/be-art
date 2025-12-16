@@ -1,8 +1,7 @@
 import { Controller, Get, Param, Res, UseGuards } from '@nestjs/common';
 import { Response } from 'express';
 import { UserService } from '../../application/user_service';
-import * as ExcelJS from 'exceljs';
-import { AuthGuard } from '../guard/auth_guard';
+import  ExcelJS from 'exceljs';
 
 // @UseGuards(AuthGuard)
 @Controller('api/user')
