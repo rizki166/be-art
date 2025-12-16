@@ -5,53 +5,63 @@ export class UserResponse {
   id?: number;
   name?: string;
   email?: string;
-  username?: string;
-  password?: string;
-  role?: UserRole;
   isActive?: boolean;
+  last_activity?: Date;
+
   createdAt?: Date;
   updatedAt?: Date;
   deletedAt?: Date;
+
+  totalCredit?: number;
+  remainingCredit?: number;
+  totalSpent?: number;
 
   constructor(
     id?: number,
     name?: string,
     email?: string,
-    username?: string,
-    password?: string,
-    role?: UserRole,
     isActive?: boolean,
+    last_activity?: Date,
     createdAt?: Date,
     updatedAt?: Date,
     deletedAt?: Date,
+    totalCredit?: number,
+    remainingCredit?: number,
+    totalSpent?: number,
   ) {
     this.id = id;
     this.name = name;
     this.email = email;
-    this.username = username;
-    this.password = password;
-    this.role = role;
     this.isActive = isActive;
+    this.last_activity = last_activity;
+
     this.createdAt = createdAt;
     this.updatedAt = updatedAt;
     this.deletedAt = deletedAt;
+
+    this.totalCredit = totalCredit;
+    this.remainingCredit = remainingCredit;
+    this.totalSpent = totalSpent;
   }
 
   static convertFromEntity(user: UserEntity | null): UserResponse | null {
     if (!user) return null;
+
     return new UserResponse(
       user.id,
       user.name,
       user.email,
-      user.username,
-      user.password,
-      UserRole.fromString(user.role),
       user.isActive,
+      user.last_activity,
       user.createdAt,
       user.updatedAt,
       user.deletedAt,
+      undefined,
+      undefined,
+      undefined,
     );
   }
+
   static convertListFromEntities(users: UserEntity[]): UserResponse[] {
     return users.map((user) => this.convertFromEntity(user)!);
   }
@@ -61,13 +71,16 @@ export class UserResponse {
       id: this.id ?? null,
       name: this.name ?? null,
       email: this.email ?? null,
-      username: this.username ?? null,
-      password: this.password ?? null,
-      role: this.role ?? null,
       isActive: this.isActive ?? null,
+      last_activity: this.last_activity ?? null,
+
       createdAt: this.createdAt ?? null,
       updatedAt: this.updatedAt ?? null,
       deletedAt: this.deletedAt ?? null,
+
+      totalCredit: this.totalCredit ?? 0,
+      remainingCredit: this.remainingCredit ?? 0,
+      totalSpent: this.totalSpent ?? 0,
     };
   }
 }

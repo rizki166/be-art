@@ -9,6 +9,8 @@ import {
   Delete,
   Put,
   BadRequestException,
+  HttpStatus,
+  HttpCode,
 } from '@nestjs/common';
 import { Request } from 'express';
 import { CreditService } from '../../application/credit_service';
@@ -55,6 +57,30 @@ export class CreditController {
   }
 
   @UseGuards(AuthGuard, AdminGuard)
+  @Get('activity')
+  getAllCreditActivity() {
+    return this.CreditsService.getAllCreditActivity();
+  }
+  @UseGuards(AuthGuard)
+  @Get('history')
+  getMyCreditHistory(@Req() req: AuthenticatedRequest) {
+    const userId = req.user?.id;
+
+    if (!userId || isNaN(Number(userId))) {
+      throw new BadRequestException('Invalid user id');
+    }
+
+    return this.CreditsService.findAllByUser(Number(userId));
+  }
+
+  @UseGuards(AuthGuard)
+  @Get('active/total')
+  getMyTotalActiveCredits(@Req() req: AuthenticatedRequest) {
+    const userId = req.user?.id;
+    return this.CreditsService.getActiveCredits(userId);
+  }
+
+  @UseGuards(AuthGuard, AdminGuard)
   @Get(':id')
   getCreditById(@Param('id') id: number) {
     return this.CreditsService.findById(id);
@@ -81,15 +107,4 @@ export class CreditController {
 
   //   return this.timetablesService.create(payload);
   // }
-  @UseGuards(AuthGuard)
-  @Get('history')
-  getMyCreditHistory(@Req() req: AuthenticatedRequest) {
-    const userId = req.user?.id;
-
-    if (!userId || isNaN(Number(userId))) {
-      throw new BadRequestException('Invalid user id');
-    }
-
-    return this.CreditsService.findAllByUser(Number(userId));
-  }
 }

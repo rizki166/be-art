@@ -1,5 +1,18 @@
 import { AuthService } from '../../application/auth_service';
-import { Body, Controller, Post, HttpCode, HttpStatus } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Post,
+  HttpCode,
+  HttpStatus,
+  UseGuards,
+} from '@nestjs/common';
+import { AuthGuard } from '../guard/auth_guard';
+import { AdminGuard } from '../guard/admin_guard';
+import { RegisterUserRequest } from '../../domain/model/request/register_user_request';
+import { UserRole } from '../../domain/model/enum/user_role';
+// import { UserRole } from '../domain/model/user_role'; // Pastikan import enum UserRole jika diperlukan
+// import { RegisterUserRequest } from '../domain/model/request/register_user_request'; // Pastikan tipe ini sudah sesuai
 
 @Controller('api/auth')
 export class AuthController {
@@ -13,14 +26,32 @@ export class AuthController {
 
   @HttpCode(HttpStatus.OK)
   @Post('register')
-  async register(@Body() signInDto: Record<string, any>) {
+  async register(@Body() signInDto: RegisterUserRequest) {
+    const role = signInDto.role || UserRole.USER;
+
     const result = await this.authService.register({
-      username: signInDto.username ?? null,
       email: signInDto.email,
       password: signInDto.password,
-      role: signInDto.role ?? null,
+      phone: signInDto.phone,
+      name: signInDto.name,
+      role: role,
     });
 
+    return result;
+  }
+
+  @UseGuards(AuthGuard, AdminGuard)
+  @HttpCode(HttpStatus.OK)
+  @Post('register-via-admin')
+  async registerViaAdmin(@Body() signInDto: RegisterUserRequest) {
+    const role = signInDto.role || UserRole.USER;
+    const result = await this.authService.registerViaAdmin({
+      email: signInDto.email,
+      name: signInDto.name,
+      password: signInDto.password,
+      phone: signInDto.phone,
+      role: role,
+    });
     return result;
   }
 }

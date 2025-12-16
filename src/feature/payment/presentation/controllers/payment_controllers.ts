@@ -41,6 +41,12 @@ export class PaymentController {
   getPayments() {
     return this.paymentService.findAll();
   }
+
+  @UseGuards(AuthGuard)
+  @Get('totalspent')
+  totalspentByUser(@Param('id') id: number) {
+    return this.paymentService.totalspentByUser(id);
+  }
   @Get(':id')
   getPaymentById(@Param('id') id: number) {
     return this.paymentService.findById(id);
@@ -49,6 +55,7 @@ export class PaymentController {
   deletePayment(@Param('id') id: number) {
     return this.paymentService.removeById(id);
   }
+
   // @Put(':id')
   // updatePayment(@Param('id') id: number, @Body() data: any) {
   //   return this.paymentService.update(data, id);

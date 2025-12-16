@@ -8,6 +8,7 @@ import {
 } from 'typeorm';
 import { UserEntity } from '../../../../auth/domain/model/entities/user_entity';
 import { ClassEntity } from '../../../../timetables/domain/model/entities/timetables_entity';
+import { BookingStatus } from './enum';
 
 @Entity('booking_classes')
 export class BookingClassEntity {
@@ -22,7 +23,9 @@ export class BookingClassEntity {
   @JoinColumn({ name: 'class_id' })
   class: Partial<ClassEntity>;
 
-  @Column()
+  @Column({ type: 'varchar', length: 50, default: BookingStatus.Pending }) 
+  status: string;
+  @CreateDateColumn()
   created_at: Date;
 
   // @Column()

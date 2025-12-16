@@ -35,12 +35,36 @@ export class UserRepositoryImpl implements UserRepository {
     return this.repo.findOne({ where: { email } });
   }
 
-  async findById(id: number): Promise<UserEntity | null> {
-    return this.repo.findOneBy({ id });
+  async findAllUsersWithCreditsAndPayments(): Promise<UserEntity[]> {
+    return this.repo.find({
+      relations: ['credits', 'payments'],
+      where: { isActive: true },
+    });
   }
 
-  async findByUsername(username: string): Promise<UserEntity | null> {
-    return this.repo.findOne({ where: { username } });
+  async findById(id: number): Promise<UserEntity | null> {
+    console.log(`Finding user with ID: ${id}`); // Log ID yang diterima
+    if (!id) {
+      console.error('Invalid ID passed to findById');
+      throw new Error('Invalid ID');
+    }
+
+    const user = await this.repo.findOne({ where: { id } });
+    if (!user) {
+      console.error(`User with ID: ${id} not found`);
+      return null;
+    }
+
+    console.log(`Found user: ${JSON.stringify(user)}`);
+    return user;
+  }
+  async findUserByIdWithCreditsAndPayments(
+    id: number,
+  ): Promise<UserEntity | null> {
+    return this.repo.findOne({
+      where: { id },
+      relations: ['credits', 'payments'],
+    });
   }
 
   async findAll(): Promise<UserEntity[]> {
@@ -62,13 +86,6 @@ export class UserRepositoryImpl implements UserRepository {
 
     if (data.password) {
       data.password = await bcrypt.hash(data.password, 10);
-    }
-
-    if (data.username && data.username !== user.username) {
-      const exist = await this.repo.findOne({
-        where: { username: data.username },
-      });
-      if (exist) throw new BadRequestException('Username already exists');
     }
 
     Object.assign(user, data);

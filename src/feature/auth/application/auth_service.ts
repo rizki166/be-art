@@ -12,6 +12,7 @@ import { RegisterUserRequest } from '../domain/model/request/register_user_reque
 import { UserEntity } from '../domain/model/entities/user_entity';
 import { UserResponse } from '../domain/model/response/user_response';
 import { jwtConstants } from '../../../shared/constant/variable';
+import { UserRole } from '../domain/model/enum/user_role';
 
 @Injectable()
 export class AuthService {
@@ -34,7 +35,7 @@ export class AuthService {
       user.password ?? '',
     );
     if (!match) {
-      throw new UnauthorizedException('Invalid credentials');
+      throw new UnauthorizedException('Invalid password');
     }
 
     const payload = {
@@ -52,13 +53,8 @@ export class AuthService {
   }
 
   async register(data: RegisterUserRequest) {
-    if (!data.username && !data.email) {
-      throw new BadRequestException('Email or username is required');
-    }
-
-    if (data.username) {
-      const exists = await this.usersService.findByUsername(data.username);
-      if (exists) throw new NotFoundException('Username already exists');
+    if (data.email) {
+      throw new BadRequestException('Email field is required');
     }
 
     if (data.email) {
@@ -67,6 +63,34 @@ export class AuthService {
     }
 
     const user = await this.usersService.create(data);
+
+    if (!user) {
+      throw new BadGatewayException('Error Creating User');
+    }
+
+    return {
+      access_token: await this.jwtService.signAsync(user.toMap, {
+        secret: process.env.JWT_SECRET,
+      }),
+      user: user,
+    };
+  }
+
+  async registerViaAdmin(data: RegisterUserRequest) {
+    if (!data.email) {
+      throw new BadRequestException('Email field is required');
+    }
+
+    const existsEmail = await this.usersService.findByEmail(data.email);
+    if (existsEmail) throw new NotFoundException('Email already exists');
+
+    const user = await this.usersService.create({
+      email: data.email,
+      password: data.password,
+      phone: data.phone,
+      name: data.name,
+      role: data.role ?? UserRole.USER,
+    });
 
     if (!user) {
       throw new BadGatewayException('Error Creating User');

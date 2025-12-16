@@ -11,7 +11,7 @@ import {
 import { InstructureService } from '../../application/instructure_service';
 import { UploadImage } from 'src/shared/interceptor/upload_response_interceptor';
 
-@Controller('instructure')
+@Controller('api/instructure')
 export class InstructureController {
   constructor(private readonly service: InstructureService) {}
 
@@ -27,11 +27,11 @@ export class InstructureController {
     @UploadedFile() file?: Express.Multer.File,
   ) {
     console.log('Body:', body);
-    console.log('File:', file);   
+    console.log('File:', file);
 
     const image = file ? file.filename : null;
     return this.service.create({
-      name: body.name,
+      name: body?.name,
       image: file ? file.filename : undefined,
     });
   }

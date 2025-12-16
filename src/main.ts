@@ -5,6 +5,8 @@ import { SuccessResponseInterceptor } from './shared/interceptor/success_respons
 import { ValidationPipe } from '@nestjs/common';
 import { join } from 'path';
 import { NestExpressApplication } from '@nestjs/platform-express';
+import { Logger } from '@nestjs/common';
+
 import * as fs from 'fs';
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
@@ -16,9 +18,12 @@ async function bootstrap() {
   app.useStaticAssets(uploadPath, {
     prefix: '/uploads/',
   });
+  Logger.log('This is a log message'); // akan tampil di konsol
+  Logger.warn('This is a warning'); // akan tampil di konsol
+  Logger.error('This is an error');
 
   app.enableCors({
-    origin: true, 
+    origin: true,
     methods: 'GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS',
     allowedHeaders: [
       'Content-Type',
@@ -40,7 +45,6 @@ async function bootstrap() {
   );
   console.log('Database name:', process.env.DATABASE_NAME);
   const port = process.env.PORT || 3000;
-  ;
   await app.listen(port);
 
   // console.log(app.listen(3000));

@@ -5,7 +5,7 @@ export class Instructure {
   @PrimaryGeneratedColumn()
   id: number;
 
-  @Column({ length: 100 })
+  @Column({ length: 100, nullable: true })
   name: string;
 
   @Column({ nullable: true })

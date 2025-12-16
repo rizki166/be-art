@@ -54,17 +54,47 @@ export class CreditsRepositoryImpl implements CreditsRepository {
       where: {
         user_id: userId,
         package_id: packageId,
-        expired_at: MoreThan(new Date()), 
+        expired_at: MoreThan(new Date()),
       },
     });
   }
 
-  async findAllByUser(userId: number): Promise<CreditEntity[]> {
+  async findAllCreditsByUser(userId: number): Promise<CreditEntity[]> {
     if (!userId || isNaN(userId)) return [];
     return this.repo.find({
       where: { user_id: userId },
       order: { created_at: 'DESC' },
       relations: ['package', 'payment'],
     });
+  }
+
+
+  
+  async findActiveCreditsByUser(userId: number): Promise<CreditEntity[]> {
+    return this.repo.find({
+      where: {
+        user_id: userId,
+        expired_at: MoreThan(new Date()),
+        remaining_credit: MoreThan(0),
+      },
+    });
+  }
+  async decreaseCredit(
+    creditId: number,
+    creditUsed: number,
+  ): Promise<CreditEntity> {
+    const credit = await this.repo.findOne({
+      where: {
+        id: creditId,
+      },
+    });
+
+    if (!credit) {
+      throw new Error('Credit not found');
+    }
+
+    credit.remaining_credit -= creditUsed;
+
+    return this.repo.save(credit);
   }
 }

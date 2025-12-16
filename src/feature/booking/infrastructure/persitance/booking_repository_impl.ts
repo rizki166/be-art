@@ -17,7 +17,6 @@ export class BookingClassRepositoryImpl implements BookingClassRepository {
     });
   }
 
-  
   findById(id: number): Promise<BookingClassEntity | null> {
     return this.repo.findOne({
       where: { id },
@@ -25,7 +24,6 @@ export class BookingClassRepositoryImpl implements BookingClassRepository {
     });
   }
 
-  
   findByUserId(userId: number): Promise<BookingClassEntity[]> {
     return this.repo.find({
       where: { user: { id: userId } },
@@ -33,7 +31,6 @@ export class BookingClassRepositoryImpl implements BookingClassRepository {
     });
   }
 
-  
   findByClassId(classId: number): Promise<BookingClassEntity[]> {
     return this.repo.find({
       where: { class: { id: classId } },
@@ -41,7 +38,6 @@ export class BookingClassRepositoryImpl implements BookingClassRepository {
     });
   }
 
-  
   findUserBookingInClass(
     userId: number,
     classId: number,
@@ -54,18 +50,30 @@ export class BookingClassRepositoryImpl implements BookingClassRepository {
     });
   }
 
-  
   create(data: Partial<BookingClassEntity>): BookingClassEntity {
     return this.repo.create(data);
   }
 
-  
   save(entity: BookingClassEntity): Promise<BookingClassEntity> {
     return this.repo.save(entity);
   }
 
-  
   async removeById(id: number): Promise<void> {
     await this.repo.delete(id);
+  }
+  async update(
+    id: number,
+    data: Partial<BookingClassEntity>,
+  ): Promise<BookingClassEntity> {
+    const booking = await this.repo.findOne({ where: { id } });
+    if (!booking) {
+      throw new Error('Booking not found');
+    }
+
+    // Update the booking fields
+    Object.assign(booking, data);
+
+    // Save the updated booking entity
+    return this.repo.save(booking);
   }
 }

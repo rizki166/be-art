@@ -8,6 +8,8 @@ import {
   Param,
   Delete,
   Put,
+  HttpException,
+  HttpStatus,
 } from '@nestjs/common';
 import { Request } from 'express';
 // import { AuthGuard } from 'src/feature/auth/presentation/guard/auth_guard';
@@ -47,9 +49,30 @@ export class TimeTablesController {
     return this.timetablesService.findById(id);
   }
   @Delete(':id')
-  deleteTimetable(@Param('id') id: number) {
-    return this.timetablesService.removeById(id);
+  async deleteTimetable(@Param('id') id: number) {
+    try {
+      return await this.timetablesService.removeById(id);
+    } catch (error) {
+      if (error.message.includes('Cannot delete or update a parent row')) {
+        throw new HttpException(
+          {
+            status: false,
+            message:
+              'Cannot delete this class because it is associated with bookings.',
+          },
+          HttpStatus.BAD_REQUEST,
+        );
+      }
+      throw new HttpException(
+        {
+          status: false,
+          message: 'Internal server error',
+        },
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      );
+    }
   }
+
   @Put(':id')
   updateTimetable(@Param('id') id: number, @Body() data: any) {
     return this.timetablesService.update(data, id);
