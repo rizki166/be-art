@@ -8,6 +8,8 @@ import { PaymentEntity } from '../../feature/payment/domain/model/entities/payme
 import { ClassEntity } from '../../feature/timetables/domain/model/entities/timetables_entity';
 import { CreditEntity } from '../../feature/credits/domain/model/entities/credits_entity';
 import { BookingClassEntity } from '../../feature/booking/domain/model/entities/booking_entity';
+import { UserVerificationEntity } from '../../feature/auth/domain/model/entities/user_verification_entity';
+import { CreditActivityEntity } from '../../feature/credits/domain/model/entities/credits_activity';
 
 export function dbConfiguration(): DataSourceOptions {
   const isProd = process.env.NODE_ENV === 'production';
@@ -26,12 +28,14 @@ export function dbConfiguration(): DataSourceOptions {
       PaymentEntity,
       ClassEntity,
       CreditEntity,
-      BookingClassEntity
+      BookingClassEntity,
+      UserVerificationEntity,
+      CreditActivityEntity,
     ],
     migrations: [
       isProd
-        ? path.join(__dirname, '../dist/migrations/*.{js}') // production: .js di dist
-        : path.join(__dirname, '../../core/migrations/*.{ts,js}'), // development: .ts + .js
+        ? path.join(__dirname, '../dist/migrations/*.{js}')
+        : path.join(__dirname, '../../core/migrations/*.{ts,js}'),
     ],
     synchronize: false,
   };

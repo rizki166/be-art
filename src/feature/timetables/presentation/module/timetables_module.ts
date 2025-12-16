@@ -1,14 +1,18 @@
-import { Module } from '@nestjs/common';
+import { Module, forwardRef } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ClassEntity } from '../../domain/model/entities/timetables_entity';
 import { TimeTablesController } from '../controllers/timetables_controllers';
 import { TimetablesService } from '../../application/timetables_service';
 import { TIMETABLES_REPOSITORY } from '../../domain/repository/timetables_repository';
 import { TimetablesRepositoryImpl } from '../../infrastructure/persitance/timetables_repository_impl';
-// import { PackageModule } from 'src/feature/package/presentation/module/package_module';
+import { BookingModule } from '../../../booking/presentation/module/booking_module';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([ClassEntity]), TimetablesModule],
+  imports: [
+    TypeOrmModule.forFeature([ClassEntity]),
+    TimetablesModule,
+    forwardRef(() => BookingModule), 
+  ],
   controllers: [TimeTablesController],
   providers: [
     TimetablesService,

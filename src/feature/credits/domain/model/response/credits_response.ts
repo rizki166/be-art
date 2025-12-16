@@ -35,11 +35,10 @@ export class CreditsResponse {
       this.user = {
         id: entity.user.id,
         name: entity.user.name,
-        username: entity.user.username,
+
       };
     }
 
-    // Relasi Package
     if (entity.package) {
       this.package = {
         id: entity.package.id,

@@ -1,15 +1,41 @@
-import { Controller, Param, Post, Req, UseGuards } from '@nestjs/common';
+import { Controller, Get, Param, Post, Req, UseGuards } from '@nestjs/common';
 import { BookingClassService } from '../../application/booking_service';
 import { AuthGuard } from 'src/feature/auth/presentation/guard/auth_guard';
+import { AdminGuard } from 'src/feature/auth/presentation/guard/admin_guard';
 
-@Controller('classes')
+@Controller('api/bookings')
 export class BookingClassController {
   constructor(private readonly bookingClassService: BookingClassService) {}
 
   @UseGuards(AuthGuard)
   @Post(':classId/book')
   book(@Req() req, @Param('classId') classId: number) {
-    const userId = req.user.id; 
+    const userId = req.user.id;
     return this.bookingClassService.bookClass(userId, classId);
+  }
+
+  @UseGuards(AuthGuard, AdminGuard)
+  @Post(':userId/:classId/book')
+  bookViaAdmin(
+    @Req() req,
+    @Param('userId') userId: number,
+    @Param('classId') classId: number,
+  ) {
+    const adminUserId = req.user.id;
+    return this.bookingClassService.bookViaAdmin(adminUserId, userId, classId);
+  }
+
+  @UseGuards(AuthGuard, AdminGuard)
+  @Get('')
+
+  @UseGuards(AuthGuard, AdminGuard)
+  getBookings(@Req() req) {
+    return this.bookingClassService.getBookings();
+  }
+
+  @UseGuards(AuthGuard, AdminGuard)
+  @Get(':id')
+  getBookingId(@Req() req, @Param('id') id: number) {
+    return this.bookingClassService.getBookingId(id);
   }
 }

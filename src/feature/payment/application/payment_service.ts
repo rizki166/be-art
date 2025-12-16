@@ -14,10 +14,20 @@ import {
   CREDITS_REPOSITORY,
   CreditsRepository,
 } from 'src/feature/credits/domain/repository/credits_repository';
+import {
+  CREDIT_ACTIVITY_REPOSITORY,
+  CreditActivityRepository,
+} from 'src/feature/credits/domain/repository/credit_activity_repository';
+import { CreditActivityEntity } from 'src/feature/credits/domain/model/entities/credits_activity';
+import { DataSource } from 'typeorm';
+import { CreditEntity } from 'src/feature/credits/domain/model/entities/credits_entity';
+import { PackageEntity } from 'src/feature/package/domain/model/entities/package_entity';
 
 @Injectable()
 export class PaymentService {
   constructor(
+    private readonly dataSource: DataSource,
+
     @Inject(PAYMENT_REPOSITORY)
     private readonly paymentRepository: PaymentRepository,
 
@@ -26,6 +36,9 @@ export class PaymentService {
 
     @Inject(PACKAGE_REPOSITORY)
     private readonly packageRepository: PackageRepository,
+
+    @Inject(CREDIT_ACTIVITY_REPOSITORY)
+    private readonly creditActivityRepository: CreditActivityRepository,
   ) {}
 
   async findAll(): Promise<PaymentEntity[]> {
@@ -35,6 +48,7 @@ export class PaymentService {
   async findById(id: number): Promise<PaymentEntity | null> {
     return this.paymentRepository.findById(id);
   }
+
   async createPayment(
     userId: number,
     dto: CreatePaymentRequest,
@@ -57,57 +71,96 @@ export class PaymentService {
       status: dto.payment_method === 'credit_card' ? 'success' : 'pending',
     });
 
-    const saved = await this.paymentRepository.save(payment);
+    const savedPayment = await this.paymentRepository.save(payment);
 
-    if (saved.status === 'success') {
+    if (savedPayment.status !== 'success') {
+      return new PaymentResponse(savedPayment);
+    }
+
+    const queryRunner = this.dataSource.createQueryRunner();
+    await queryRunner.connect();
+    await queryRunner.startTransaction();
+
+    try {
       const existingActive = await this.creditRepository.findByUserActive(
         userId,
         pkg.id,
       );
 
-      console.log('user na', userId);
-      console.log('package id', pkg.id);
-      console.log('existingActive', existingActive);
-
       pkg.totalSold = (pkg.totalSold || 0) + 1;
       pkg.revenue = (pkg.revenue || 0) + pkg.price;
 
       if (!existingActive) {
-        console.log(
-          'User is new active member, incrementing active_package_member',
-        );
         pkg.active_package_member = (pkg.active_package_member || 0) + 1;
-      } else {
-        console.log(
-          'User already has active credit, active_package_member not incremented',
-        );
       }
 
       const expiredDate = new Date();
-      expiredDate.setDate(expiredDate.getDate() + pkg.validity);
+      expiredDate.setDate(expiredDate.getDate() + (pkg.validity || 30));
 
-      const userCredit = this.creditRepository.create({
+      const credit = queryRunner.manager.getRepository(CreditEntity).create({
         user_id: userId,
         package_id: pkg.id,
-        total_credit: pkg.credit,
-        time_ago: new Date(),
+        remaining_credit: pkg.credit || 0,
+        total_credit: pkg.credit || 0,
         expired_at: expiredDate,
-        created_at: new Date(),
+        time_ago: new Date(),
+        payment_id: savedPayment.id,
       });
 
-      await Promise.all([
-        this.packageRepository.save(pkg),
-        this.creditRepository.save(userCredit),
-      ]);
+      const savedCredit = await queryRunner.manager
+        .getRepository(CreditEntity)
+        .save(credit);
+
+      const activity = queryRunner.manager
+        .getRepository(CreditActivityEntity)
+        .create({
+          activity_type: 'purchase', 
+          credit_change: pkg.credit || 0,
+
+          credit: {
+            id: savedCredit.id,
+          },
+
+          user: {
+            id: userId,
+          },
+
+          payment: {
+            id: savedPayment.id,
+          },
+
+          package: {
+            id: pkg.id,
+          },
+        });
+
+      await queryRunner.manager
+        .getRepository(CreditActivityEntity)
+        .save(activity);
+
+      await queryRunner.manager.getRepository(PackageEntity).save(pkg);
+
+      await queryRunner.commitTransaction();
+    } catch (error) {
+      await queryRunner.rollbackTransaction();
+      console.error(error);
+      throw new Error('Failed to create payment');
+    } finally {
+      await queryRunner.release();
     }
 
-    return new PaymentResponse(saved);
+    return new PaymentResponse(savedPayment);
   }
 
   async removeById(id: number): Promise<void> {
     await this.paymentRepository.removeById(id);
   }
+
   async update(data: PaymentEntity, id: number): Promise<PaymentEntity | null> {
     return this.paymentRepository.update(data, id);
+  }
+
+  async totalspentByUser(userId: number): Promise<number> {
+    return this.paymentRepository.totalspentByUser(userId);
   }
 }

@@ -6,16 +6,16 @@ import { UserRole } from '../../feature/auth/domain/model/enum/user_role';
 export class UserSeeder {
   public static async run(dataSource: DataSource): Promise<void> {
     const repo = dataSource.getRepository(UserEntity);
-    const username =
+    const email =
       process.env.ENV == 'production' ? 'admin@lugu.id' : 'dev.admin@lugu.id';
     const password = '@Coba123';
     const user = await repo.findOneBy({
-      username: username,
+      email: email,
     });
     if (!user) {
       await repo.save({
         name: 'Admin',
-        username: username,
+        email: email,
         password: await EncryptExt.hashPassword(password),
         role: UserRole.ADMIN,
         is_active: true,

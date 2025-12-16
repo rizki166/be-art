@@ -15,4 +15,8 @@ export interface BookingClassRepository {
   create(data: Partial<BookingClassEntity>): BookingClassEntity;
   save(entity: BookingClassEntity): Promise<BookingClassEntity>;
   removeById(id: number): Promise<void>;
+  update(
+    id: number,
+    data: Partial<BookingClassEntity>,
+  ): Promise<BookingClassEntity>;
 }

@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { forwardRef, Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { BookingClassEntity } from '../../domain/model/entities/booking_entity';
 import { BookingClassController } from '../controllers/booking_controllers';
@@ -12,8 +12,9 @@ import { CreditModule } from 'src/feature/credits/presentation/module/credits_mo
 @Module({
   imports: [
     TypeOrmModule.forFeature([BookingClassEntity]),
-    TimetablesModule,
+    forwardRef(() => TimetablesModule),
     CreditModule,
+    
   ],
   controllers: [BookingClassController],
   providers: [

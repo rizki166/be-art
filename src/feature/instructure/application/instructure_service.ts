@@ -9,7 +9,7 @@ export class InstructureService {
     return this.repo.findAll();
   }
 
-  create(data: { name: string; image?: string }) {
+  create(data: { name?: string; image?: string }) {
     return this.repo.create(data);
   }
   getId(id: number) {

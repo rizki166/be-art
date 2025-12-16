@@ -1,10 +1,10 @@
-
-import { UserEntity } from "src/feature/auth/domain/model/entities/user_entity";
-import { BookingClassEntity } from "../entities/booking_entity";
-import { ClassEntity } from "src/feature/timetables/domain/model/entities/timetables_entity";
+import { UserEntity } from 'src/feature/auth/domain/model/entities/user_entity';
+import { BookingClassEntity } from '../entities/booking_entity';
+import { ClassEntity } from 'src/feature/timetables/domain/model/entities/timetables_entity';
 
 export class BookClassResponse {
   booking_id: number;
+  status: string;
 
   class: {
     id: number;

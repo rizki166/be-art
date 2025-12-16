@@ -6,11 +6,12 @@ export const USER_REPOSITORY = 'USER_REPOSITORY';
 export interface UserRepository {
   findMe(): UserResponse | null;
   findAll(): Promise<UserEntity[]>;
-  findByUsername(username: string): Promise<UserEntity | null>;
   findById(id: number): Promise<UserEntity | null>;
   create(data: RegisterUserRequest): Promise<UserEntity | null>;
   update(data: RegisterUserRequest, id: number): Promise<UserEntity | null>;
   removeById(id: number): Promise<void>;
   findByEmail(email: string): Promise<UserEntity | null>;
   save(data: UserEntity): Promise<UserEntity>;
+  findAllUsersWithCreditsAndPayments(): Promise<UserEntity[]>;
+  findUserByIdWithCreditsAndPayments(id: number): Promise<UserEntity | null>;
 }

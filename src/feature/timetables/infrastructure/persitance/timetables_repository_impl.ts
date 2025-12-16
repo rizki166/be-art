@@ -23,6 +23,16 @@ export class TimetablesRepositoryImpl implements TimetablesRepository {
   //   return this.repo.findOne({ where: { transaction_id: name } });
   // }
 
+  findOne(data: Partial<ClassEntity>): Promise<ClassEntity | null> {
+    return this.repo.findOne({
+      where: {
+        name_class: data.name_class,
+        instructor: data.instructor,
+        date: data.date, 
+      },
+    });
+  }
+
   create(data: Partial<ClassEntity>): ClassEntity {
     return this.repo.create(data);
   }
