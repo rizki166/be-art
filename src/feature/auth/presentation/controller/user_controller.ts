@@ -2,6 +2,7 @@ import { Controller, Get, Param, Res, UseGuards } from '@nestjs/common';
 import { Response } from 'express';
 import { UserService } from '../../application/user_service';
 import  ExcelJS from 'exceljs';
+import { AuthGuard } from '../guard/auth_guard';
 
 // @UseGuards(AuthGuard)
 @Controller('api/user')
@@ -86,8 +87,9 @@ export class UserController {
     }
   }
 
+  @UseGuards(AuthGuard)
   @Get(':id')
-  async getProfileById(@Param('id') id: string) {
+  async findById(@Param('id') id: string) {
     return await this.userService.findById(parseInt(id, 10));
   }
 }

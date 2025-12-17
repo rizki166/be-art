@@ -25,6 +25,10 @@ export class AuthController {
   }
 
   @HttpCode(HttpStatus.OK)
+  @Post('login-admin')
+  async loginAdmin(@Body() body: { email: string; password: string }) {
+    return this.authService.loginAdmin(body.email, body.password);
+  }
   @Post('register')
   async register(@Body() signInDto: RegisterUserRequest) {
     const role = signInDto.role || UserRole.USER;
@@ -32,10 +36,9 @@ export class AuthController {
     const result = await this.authService.register({
       email: signInDto.email,
       password: signInDto.password,
-      phone: signInDto.phone,
-      name: signInDto.name,
       role: role,
     });
+    console.log(result);
 
     return result;
   }
@@ -47,9 +50,9 @@ export class AuthController {
     const role = signInDto.role || UserRole.USER;
     const result = await this.authService.registerViaAdmin({
       email: signInDto.email,
-      name: signInDto.name,
+      // name: signInDto.name,
       password: signInDto.password,
-      phone: signInDto.phone,
+      // phone: signInDto.phone,
       role: role,
     });
     return result;

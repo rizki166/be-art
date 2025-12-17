@@ -1,6 +1,8 @@
 import {
   BadGatewayException,
   BadRequestException,
+  ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
   UnauthorizedException,
@@ -52,15 +54,48 @@ export class AuthService {
     };
   }
 
-  async register(data: RegisterUserRequest) {
-    if (data.email) {
-      throw new BadRequestException('Email field is required');
+  async loginAdmin(
+    email: string,
+    password: string,
+  ): Promise<{ access_token: string; user: UserEntity }> {
+    const user = await this.usersService.findByEmail(email);
+
+    if (!user) {
+      throw new NotFoundException("Email doesn't exist");
     }
 
-    if (data.email) {
-      const existsEmail = await this.usersService.findByEmail(data.email);
-      if (existsEmail) throw new NotFoundException('Email already exists');
+    const match = await EncryptExt.comparePassword(
+      password,
+      user.password ?? '',
+    );
+
+    if (!match) {
+      throw new UnauthorizedException('Invalid password');
     }
+
+    if (user.role !== 'admin') {
+      throw new ForbiddenException('Access denied. Admin privileges required.');
+    }
+
+    const payload = {
+      id: user.id,
+      email: user.email,
+      role: user.role,
+    };
+
+    return {
+      access_token: await this.jwtService.signAsync(payload, {
+        secret: process.env.JWT_SECRET,
+      }),
+      user,
+    };
+  }
+
+  async register(data: RegisterUserRequest) {
+    if (!data.email) throw new BadRequestException('Email field is required');
+
+    const existsEmail = await this.usersService.findByEmail(data.email);
+    if (existsEmail) throw new ConflictException('Email already exists');
 
     const user = await this.usersService.create(data);
 
@@ -87,8 +122,8 @@ export class AuthService {
     const user = await this.usersService.create({
       email: data.email,
       password: data.password,
-      phone: data.phone,
-      name: data.name,
+      // phone: data.phone,
+      // name: data.name,
       role: data.role ?? UserRole.USER,
     });
 
