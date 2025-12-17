@@ -26,7 +26,6 @@ export class UserService {
     private readonly paymentRepository: PaymentRepository,
     @Inject(CREDITS_REPOSITORY)
     private readonly creditsRepository: CreditsRepository,
-    
   ) {}
 
   findMe(): UserResponse | null {
@@ -40,7 +39,7 @@ export class UserService {
     const result = await this.usersRepository.findAll();
     return UserResponse.convertListFromEntities(result);
   }
-  
+
   async findById(id: number): Promise<UserResponse | null> {
     const result = await this.usersRepository.findById(id);
     return UserResponse.convertFromEntity(result);
@@ -104,5 +103,8 @@ export class UserService {
     response.totalSpent = totalSpent;
 
     return response;
+  }
+  async profile(id: number) {
+    return await this.usersRepository.findById(id);
   }
 }

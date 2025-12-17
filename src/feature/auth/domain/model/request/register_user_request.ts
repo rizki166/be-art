@@ -11,13 +11,9 @@ export class RegisterUserRequest {
   email: string;
 
   @IsString()
-  name: string;
-  @IsString()
   @MinLength(6)
   password: string;
 
-  @IsString()
-  phone: string;
   @IsOptional()
   @IsEnum(UserRole)
   role?: UserRole;
