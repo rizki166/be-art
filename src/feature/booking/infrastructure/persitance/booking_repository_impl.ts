@@ -24,6 +24,22 @@ export class BookingClassRepositoryImpl implements BookingClassRepository {
     });
   }
 
+  findAllClassBookingUser(userId: number): Promise<BookingClassEntity[]> {
+    return this.repo.find({
+      where: { user: { id: userId } },
+      relations: ['class'],
+    });
+  }
+
+  // cancelClassfromUser(userId: number, classId: number): Promise<void> {
+  //   return this.repo
+  //     .createQueryBuilder()
+  //     .delete()
+  //     .from(BookingClassEntity)
+  //     .where('user_id = :userId', { userId })
+  //     .andWhere('class_id = :classId', { classId })
+  //     .execute();
+  // }
   findByUserId(userId: number): Promise<BookingClassEntity[]> {
     return this.repo.find({
       where: { user: { id: userId } },

@@ -10,9 +10,8 @@ import {
 } from 'class-validator';
 
 export class CreateTimetablesRequest {
-
   @IsString()
-  name_class: string; 
+  name_class: string;
 
   @IsString()
   type_class: string;
@@ -20,14 +19,14 @@ export class CreateTimetablesRequest {
   @IsString()
   instructor: string;
 
-  @IsString()
-  duration: string;
+  @IsNumber()
+  duration: number;
 
-  @IsString()
-  capacity: string;
+  @IsNumber()
+  capacity: number;
 
-  @IsString()
-  credit_required: string;
+  @IsNumber()
+  credit_required: number;
 
   @IsDateString()
   date: string;

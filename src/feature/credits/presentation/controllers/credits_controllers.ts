@@ -80,6 +80,13 @@ export class CreditController {
     return this.CreditsService.getActiveCredits(userId);
   }
 
+  @UseGuards(AuthGuard)
+  @Get('activity/me')
+  getMyActivity(@Req() req: AuthenticatedRequest) {
+    const userId = req.user?.id;
+    return this.CreditsService.getAllCreditActivityByUserId(userId);
+  }
+
   @UseGuards(AuthGuard, AdminGuard)
   @Get(':id')
   getCreditById(@Param('id') id: number) {

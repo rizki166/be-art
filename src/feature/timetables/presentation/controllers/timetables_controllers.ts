@@ -16,6 +16,8 @@ import { Request } from 'express';
 import { TimetablesService } from '../../application/timetables_service';
 import { CreateTimetablesRequest } from '../../domain/model/request/timetables_request';
 import { ClassEntity } from '../../domain/model/entities/timetables_entity';
+import { AuthGuard } from 'src/feature/auth/presentation/guard/auth_guard';
+import { AdminGuard } from 'src/feature/auth/presentation/guard/admin_guard';
 
 interface AuthenticatedRequest extends Request {
   user?: any;
@@ -81,10 +83,30 @@ export class TimeTablesController {
   @Post('create')
   async create(@Body() data: CreateTimetablesRequest) {
     const payload: Partial<ClassEntity> = {
-      ...data,
+      name_class: data.name_class,
+      type_class: data.type_class,
+      instructor: data.instructor,
+      duration: data.duration,
+      capacity: data.capacity,
+      credit_required: data.credit_required,
       date: new Date(data.date),
+
+      status: 'AVAILABLE',
+      remaining_capacity: data.capacity,
     };
 
     return this.timetablesService.create(payload);
+  }
+
+  @UseGuards(AuthGuard, AdminGuard)
+  @Put(':id/cancel')
+  async cancelClass(@Param('id') id: number) {
+    return this.timetablesService.cancelClass(id);
+  }
+
+  // @UseGuards(AuthGuard, AdminGuard)
+  @Get('participants/:id')
+  async getClassParticipants(@Param('id') id: number) {
+    return this.timetablesService.getClassParticipants(id);
   }
 }

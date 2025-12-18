@@ -1,4 +1,3 @@
-import { BookingClassEntity } from '../../../../booking/domain/model/entities/booking_entity';
 import {
   Entity,
   PrimaryGeneratedColumn,
@@ -6,11 +5,12 @@ import {
   CreateDateColumn,
   UpdateDateColumn,
   OneToMany,
+  Check,
 } from 'typeorm';
-// import { UserEntity } from '../../../../auth/domain/model/entities/user_entity';
-// import { PackageEntity } from '../../../../package/domain/model/entities/package_entity';
+import { BookingClassEntity } from '../../../../booking/domain/model/entities/booking_entity';
 
 @Entity({ name: 'classes' })
+@Check(`remaining_capacity >= 0`)
 export class ClassEntity {
   @PrimaryGeneratedColumn()
   id: number;
@@ -24,37 +24,34 @@ export class ClassEntity {
   @Column({ type: 'varchar', length: 50 })
   instructor: string;
 
-  @Column({ type: 'varchar', length: 50 })
-  duration: string;
-  k;
-  @Column({ type: 'varchar', length: 50 })
-  capacity: string;
+  @Column({ type: 'int' })
+  duration: number;
 
-  // @Column({ type: 'varchar', length: 50 })
-  // total_booked: string;
+  @Column({ type: 'int' })
+  capacity: number;
 
-  @Column({ type: 'varchar', length: 50 })
-  credit_required: string;
+  @Column({ type: 'int' })
+  remaining_capacity: number;
+
+  @Column({ type: 'int' })
+  credit_required: number;
 
   @Column({ type: 'timestamp' })
   date: Date;
 
-  @Column({ type: 'varchar', length: 50 })
-  status: string;
+  @Column({
+    type: 'enum',
+    enum: ['AVAILABLE', 'FULL', 'CANCELLED', 'COMPLETED'],
+    default: 'AVAILABLE',
+  })
+  status: 'AVAILABLE' | 'FULL' | 'CANCELLED' | 'COMPLETED';
 
-  @CreateDateColumn({ name: 'created_at', type: 'timestamp', precision: 6 })
+  @CreateDateColumn({ name: 'created_at' })
   created_at: Date;
 
-  @UpdateDateColumn({ name: 'updated_at', type: 'timestamp', precision: 6 })
+  @UpdateDateColumn({ name: 'updated_at' })
   updated_at: Date;
+
   @OneToMany(() => BookingClassEntity, (booking) => booking.class)
   bookings: BookingClassEntity[];
-
-  // @ManyToOne(() => UserEntity)
-  // @JoinColumn({ name: 'user_id' })
-  // user: UserEntity;
-
-  // @ManyToOne(() => PackageEntity)
-  // @JoinColumn({ name: 'package_id' })
-  // package: PackageEntity;
 }

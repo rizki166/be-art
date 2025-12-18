@@ -43,6 +43,7 @@ export class AuthController {
     return result;
   }
 
+  
   @UseGuards(AuthGuard, AdminGuard)
   @HttpCode(HttpStatus.OK)
   @Post('register-via-admin')
@@ -57,4 +58,7 @@ export class AuthController {
     });
     return result;
   }
+ 
+
+  
 }

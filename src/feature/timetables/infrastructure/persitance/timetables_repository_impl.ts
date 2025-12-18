@@ -28,7 +28,7 @@ export class TimetablesRepositoryImpl implements TimetablesRepository {
       where: {
         name_class: data.name_class,
         instructor: data.instructor,
-        date: data.date, 
+        date: data.date,
       },
     });
   }
@@ -48,10 +48,20 @@ export class TimetablesRepositoryImpl implements TimetablesRepository {
   async removeById(id: number): Promise<void> {
     await this.repo.delete(id);
   }
-  async markCompletedBefore(date: Date): Promise<void> {
-    await this.repo.update(
-      { date: LessThan(date), status: 'active' },
-      { status: 'completed', updated_at: new Date() },
-    );
+  async markCompletedBefore(): Promise<void> {
+    await this.repo
+      .createQueryBuilder()
+      .update(ClassEntity)
+      .set({
+        status: 'COMPLETED',
+        updated_at: () => 'NOW()',
+      })
+      .where(
+        `
+        status IN ('AVAILABLE', 'FULL')
+        AND DATE_ADD(date, INTERVAL duration MINUTE) <= NOW()
+      `,
+      )
+      .execute();
   }
 }

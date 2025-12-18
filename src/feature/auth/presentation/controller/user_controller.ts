@@ -1,7 +1,7 @@
 import { Controller, Get, Param, Res, UseGuards } from '@nestjs/common';
 import { Response } from 'express';
 import { UserService } from '../../application/user_service';
-import  ExcelJS from 'exceljs';
+import ExcelJS from 'exceljs';
 import { AuthGuard } from '../guard/auth_guard';
 
 // @UseGuards(AuthGuard)
@@ -18,12 +18,6 @@ export class UserController {
   async getMemberData() {
     return await this.userService.findAllWithSummary();
   }
-
-  @Get('members/:id')
-  async getMemberProfileById(@Param('id') id: string) {
-    return await this.userService.findByIdWithSummary(parseInt(id, 10));
-  }
-
   @Get('export/excel')
   async exportExcel(@Res() res: Response) {
     try {
@@ -85,6 +79,17 @@ export class UserController {
       console.error(err);
       res.status(500).json({ error: 'Failed to generate Excel' });
     }
+  }
+
+  @Get('members/:id')
+  async getMemberProfileById(@Param('id') id: string) {
+    return await this.userService.findByIdWithSummary(parseInt(id, 10));
+  }
+
+  @UseGuards(AuthGuard)
+  @Get('me')
+  async findMe() {
+    return await this.userService.findMe();
   }
 
   @UseGuards(AuthGuard)

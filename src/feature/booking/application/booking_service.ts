@@ -17,13 +17,17 @@ import {
   BOOKING_CLASS_REPOSITORY,
   BookingClassRepository,
 } from '../domain/repository/booking_repository';
-import { DataSource } from 'typeorm';
+import { DataSource, QueryRunner } from 'typeorm';
 import { CreditService } from 'src/feature/credits/application/credit_service';
 import { UserEntity } from 'src/feature/auth/domain/model/entities/user_entity';
 import { BookingStatus } from '../domain/model/entities/enum';
 import { CreditEntity } from 'src/feature/credits/domain/model/entities/credits_entity';
 import { BookingClassEntity } from '../domain/model/entities/booking_entity';
 import { CreditActivityEntity } from 'src/feature/credits/domain/model/entities/credits_activity';
+import {
+  CREDIT_ACTIVITY_REPOSITORY,
+  CreditActivityRepository,
+} from 'src/feature/credits/domain/repository/credit_activity_repository';
 
 @Injectable()
 export class BookingClassService {
@@ -35,184 +39,260 @@ export class BookingClassService {
     @Inject(CREDITS_REPOSITORY)
     private readonly creditRepo: CreditsRepository,
 
+    @Inject(CREDIT_ACTIVITY_REPOSITORY)
+    private readonly creditActivityRepo: CreditActivityRepository,
     @Inject(BOOKING_CLASS_REPOSITORY)
     private readonly bookingRepo: BookingClassRepository,
     private readonly creditService: CreditService,
   ) {}
 
-  async bookClass(userId: number, classId: number) {
-    const kelas = await this.classRepo.findById(classId);
-    if (!kelas) throw new NotFoundException('Class not found');
+  private async handleBookClass(
+    queryRunner: QueryRunner,
+    userId: number,
+    classId: number,
+  ) {
+    const kelas = await queryRunner.manager
+      .getRepository(ClassEntity)
+      .createQueryBuilder('c')
+      .setLock('pessimistic_write')
+      .where('c.id = :id', { id: classId })
+      .getOne();
 
-    const creditNeed = Number(kelas.credit_required);
-    const activeCredits = await this.creditRepo.findActiveCreditsByUser(userId);
-    if (activeCredits.length === 0) {
-      throw new BadRequestException('User has no active credits');
+    if (!kelas) {
+      throw new NotFoundException('Class not found');
     }
 
-    const totalActiveCredits = activeCredits.reduce(
-      (sum, credit) => sum + credit.remaining_credit,
-      0,
-    );
-
-    if (totalActiveCredits < creditNeed) {
-      throw new BadRequestException('Not enough active credit for this class');
+    if (kelas.remaining_capacity <= 0 || kelas.status === 'FULL') {
+      throw new BadRequestException('Class already full');
     }
 
-    const queryRunner = this.dataSource.createQueryRunner();
-    await queryRunner.connect();
-    await queryRunner.startTransaction();
-
-    try {
-      console.log('Transaction started...');
-
-      const exist = await queryRunner.manager
-        .getRepository(BookingClassEntity)
-        .findOne({
-          where: { user: { id: userId }, class: { id: classId } },
-        });
-      if (exist) {
-        throw new BadRequestException('Already booked');
-      }
-
-      const booking = this.bookingRepo.create({
-        user: { id: userId } as Partial<UserEntity>,
-        class: { id: classId } as Partial<ClassEntity>,
-        created_at: new Date(),
-        status: BookingStatus.Confirmed,
-      });
-
-      const savedBooking = await queryRunner.manager.save(
-        BookingClassEntity,
-        booking,
-      );
-      let creditToUse = creditNeed;
-      for (const credit of activeCredits) {
-        if (creditToUse <= 0) break;
-
-        const creditUsed = Math.min(creditToUse, credit.remaining_credit);
-        console.log(`Using ${creditUsed} from credit ID ${credit.id}`);
-
-        await queryRunner.manager
-          .getRepository(CreditEntity)
-          .update(
-            { id: credit.id },
-            { remaining_credit: credit.remaining_credit - creditUsed },
-          );
-
-        creditToUse -= creditUsed;
-      }
-
-      await queryRunner.commitTransaction();
-      console.log('Transaction committed successfully!');
-
-      return {
-        message: 'Booking success',
-        class: kelas,
-        booking_status: savedBooking.status,
-      };
-    } catch (err) {
-      await queryRunner.rollbackTransaction();
-      throw err;
-    } finally {
-      console.log('Releasing query runner...');
-      await queryRunner.release();
-    }
-  }
-
-  async bookViaAdmin(adminUserId: number, userId: number, classId: number) {
-    const kelas = await this.classRepo.findById(classId);
-    if (!kelas) throw new NotFoundException('Class not found');
-
-    const creditNeed = Number(kelas.credit_required);
-    const activeCredits = await this.creditRepo.findActiveCreditsByUser(userId);
-
-    if (activeCredits.length === 0) {
-      throw new BadRequestException('User has no active credits');
-    }
-
-    const totalActiveCredits = activeCredits.reduce(
-      (sum, credit) => sum + credit.remaining_credit,
-      0,
-    );
-
-    if (totalActiveCredits < creditNeed) {
-      throw new BadRequestException('Not enough active credit for this class');
-    }
-
-    const queryRunner = this.dataSource.createQueryRunner();
-    await queryRunner.connect();
-    await queryRunner.startTransaction();
-
-    try {
-      const exist = await queryRunner.manager
-        .getRepository(BookingClassEntity)
-        .findOne({
-          where: { user: { id: userId }, class: { id: classId } },
-        });
-
-      if (exist) {
-        throw new BadRequestException('Already booked');
-      }
-
-      const booking = this.bookingRepo.create({
-        user: { id: userId } as Partial<UserEntity>,
-        class: { id: classId } as Partial<ClassEntity>,
-        created_at: new Date(),
-        status: BookingStatus.Confirmed,
-      });
-
-      const savedBooking = await queryRunner.manager.save(
-        BookingClassEntity,
-        booking,
-      );
-
-      let creditToUse = creditNeed;
-
-      for (const credit of activeCredits) {
-        if (creditToUse <= 0) break;
-
-        const creditUsed = Math.min(creditToUse, credit.remaining_credit);
-
-        await queryRunner.manager
-          .getRepository(CreditEntity)
-          .update(
-            { id: credit.id },
-            { remaining_credit: credit.remaining_credit - creditUsed },
-          );
-
-        await queryRunner.manager.getRepository(CreditActivityEntity).save({
-          activity_type: 'booking class',
-          credit_change: -creditUsed,
-
-          credit: { id: credit.id },
+    const alreadyBooked = await queryRunner.manager
+      .getRepository(BookingClassEntity)
+      .findOne({
+        where: {
           user: { id: userId },
+          class: { id: classId },
+        },
+      });
 
-          booking: { id: savedBooking.id },
+    if (alreadyBooked) {
+      throw new BadRequestException('Already booked this class');
+    }
 
-          created_at: new Date(),
-        });
+    const creditNeed = kelas.credit_required;
+    const activeCredits = await this.creditRepo.findActiveCreditsByUser(userId);
 
-        creditToUse -= creditUsed;
-      }
+    if (!activeCredits.length) {
+      throw new BadRequestException('User has no active credits');
+    }
+
+    const totalCredits = activeCredits.reduce(
+      (sum, c) => sum + c.remaining_credit,
+      0,
+    );
+
+    if (totalCredits < creditNeed) {
+      throw new BadRequestException('Not enough credit');
+    }
+
+    const booking = queryRunner.manager.create(BookingClassEntity, {
+      user: { id: userId },
+      class: { id: classId },
+      status: BookingStatus.Confirmed,
+      created_at: new Date(),
+    });
+
+    const savedBooking = await queryRunner.manager.save(booking);
+
+    kelas.remaining_capacity -= 1;
+    if (kelas.remaining_capacity === 0) {
+      kelas.status = 'FULL';
+    }
+
+    await queryRunner.manager.save(ClassEntity, kelas);
+
+    let creditToUse = creditNeed;
+
+    for (const credit of activeCredits) {
+      if (creditToUse <= 0) break;
+
+      const used = Math.min(credit.remaining_credit, creditToUse);
+
+      await queryRunner.manager.update(
+        CreditEntity,
+        { id: credit.id },
+        { remaining_credit: credit.remaining_credit - used },
+      );
+
+      await queryRunner.manager.save(CreditActivityEntity, {
+        activity_type: 'booking class',
+        credit_change: -used,
+        credit: { id: credit.id },
+        user: { id: userId },
+        booking: { id: savedBooking.id },
+        created_at: new Date(),
+      });
+
+      creditToUse -= used;
+    }
+
+    return {
+      booking: savedBooking,
+      kelas,
+    };
+  }
+
+  async bookClass(userId: number, classId: number) {
+    const queryRunner = this.dataSource.createQueryRunner();
+    await queryRunner.connect();
+    await queryRunner.startTransaction();
+
+    try {
+      const { booking, kelas } = await this.handleBookClass(
+        queryRunner,
+        userId,
+        classId,
+      );
 
       await queryRunner.commitTransaction();
 
       return {
         message: 'Booking success',
-        class: kelas,
-        booking_status: savedBooking.status,
+        booking_status: booking.status,
+        remaining_capacity: kelas.remaining_capacity,
+        class_status: kelas.status,
       };
-    } catch (err) {
+    } catch (error) {
       await queryRunner.rollbackTransaction();
-      throw err;
+      throw error;
     } finally {
       await queryRunner.release();
     }
   }
 
+async bookViaAdmin(
+  adminUserId: number,
+  userId: number,
+  classId: number,
+) {
+  const queryRunner = this.dataSource.createQueryRunner();
+  await queryRunner.connect();
+  await queryRunner.startTransaction();
+
+  try {
+    const { booking, kelas } = await this.handleBookClass(
+      queryRunner,
+      userId,
+      classId,
+    );
+
+    await queryRunner.commitTransaction();
+
+    return {
+      message: 'Booking success',
+      booking_status: booking.status,
+      remaining_capacity: kelas.remaining_capacity,
+      class_status: kelas.status,
+    };
+  } catch (error) {
+    await queryRunner.rollbackTransaction();
+    throw error;
+  } finally {
+    await queryRunner.release();
+  }
+}
+
+  async findAllClassUser(userId: number) {
+    return this.bookingRepo.findAllClassBookingUser(userId);
+  }
   async getBookings() {
     return this.bookingRepo.findAll();
+  }
+
+  async cancelClassFromUser(userId: number, classId: number) {
+    return this.dataSource.transaction(async (manager) => {
+      const booking = await manager.findOne(BookingClassEntity, {
+        where: {
+          user: { id: userId },
+          class: { id: classId },
+          status: BookingStatus.Confirmed,
+          is_active: true,
+        },
+        relations: ['class', 'user'],
+      });
+
+      if (!booking) {
+        throw new BadRequestException('Booking not found or already cancelled');
+      }
+
+      const now = new Date();
+      if (new Date(booking.class.date) <= now) {
+        throw new BadRequestException('Class already started or finished');
+      }
+
+      const creditToRefund = booking.class.credit_required;
+
+      const credits = await manager.find(CreditEntity, {
+        where: {
+          user_id: userId,
+        },
+        order: {
+          expired_at: 'ASC',
+          created_at: 'ASC',
+        },
+      });
+
+      if (!credits.length) {
+        throw new BadRequestException('No credit found to refund');
+      }
+
+      booking.status = BookingStatus.CANCELLED;
+      booking.is_active = false;
+      await manager.save(booking);
+
+      booking.class.remaining_capacity += 1;
+
+      if (booking.class.status === 'FULL') {
+        booking.class.status = 'AVAILABLE';
+      }
+
+      await manager.save(ClassEntity, booking.class);
+
+      let remainingRefund = creditToRefund;
+
+      for (const credit of credits) {
+        if (remainingRefund <= 0) break;
+
+        const refundable = credit.total_credit - credit.remaining_credit;
+
+        if (refundable <= 0) continue;
+
+        const refund = Math.min(refundable, remainingRefund);
+
+        credit.remaining_credit += refund;
+        remainingRefund -= refund;
+
+        await manager.save(CreditEntity, credit);
+
+        await manager.save(CreditActivityEntity, {
+          activity_type: 'REFUND',
+          credit_change: refund,
+          credit: credit,
+          user: booking.user,
+          booking: booking,
+          created_at: new Date(),
+        });
+      }
+
+      if (remainingRefund > 0) {
+        throw new BadRequestException('Refund credit mismatch');
+      }
+
+      return {
+        status: true,
+        message: 'Class cancelled & credit refunded',
+      };
+    });
   }
 
   async getBookingId(id: number) {
