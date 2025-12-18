@@ -101,8 +101,12 @@ export class CreditService {
   }
 
   async getAllCreditActivity() {
-    console.log(this.CreditActivityRepository.getall());
 
     return this.CreditActivityRepository.getall();
   }
+
+  async getAllCreditActivityByUserId(userId: number) {
+    return this.CreditActivityRepository.getallByUserId(userId);
+  }
+
 }

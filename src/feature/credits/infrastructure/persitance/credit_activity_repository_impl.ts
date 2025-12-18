@@ -47,4 +47,21 @@ export class CreditActivityRepositoryImpl implements CreditActivityRepository {
 
     return data.map((item) => new CreditActivityResponse(item));
   }
+  async getallByUserId(userId: number): Promise<CreditActivityResponse[]> {
+    const data = await this.creditActivityRepository.find({
+      where: { user: { id: userId } },
+      relations: {
+        user: true,
+        package: true,
+        payment: true,
+        booking: {
+          class: true,
+        },
+        credit: true,
+      },
+      order: { created_at: 'DESC' },
+    });
+
+    return data.map((item) => new CreditActivityResponse(item));
+  }
 }

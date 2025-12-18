@@ -4,9 +4,10 @@ export class TimetablesResponse {
   name_class: string;
   type_class: string;
   instructor: string;
-  duration: string;
-  capacity: string;
-  credit_required: string;
+  duration: number;
+  capacity: number;
+  credit_required: number;
+  remaining_capacity: number;
   status: string;
   date: Date;
   created_at: Date;
@@ -31,6 +32,7 @@ export class TimetablesResponse {
     this.instructor = entity.instructor;
     this.capacity = entity.capacity;
     this.credit_required = entity.credit_required;
+    this.remaining_capacity = entity.remaining_capacity;
     this.duration = entity.duration;
     this.status = entity.status;
     this.date = entity.date;

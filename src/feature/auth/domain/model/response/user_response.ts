@@ -5,8 +5,11 @@ export class UserResponse {
   id?: number;
   name?: string;
   email?: string;
+
   isActive?: boolean;
   last_activity?: Date;
+
+  role: UserRole;
 
   createdAt?: Date;
   updatedAt?: Date;
@@ -22,6 +25,7 @@ export class UserResponse {
     email?: string,
     isActive?: boolean,
     last_activity?: Date,
+    role?: UserRole,
     createdAt?: Date,
     updatedAt?: Date,
     deletedAt?: Date,
@@ -32,8 +36,11 @@ export class UserResponse {
     this.id = id;
     this.name = name;
     this.email = email;
+
     this.isActive = isActive;
     this.last_activity = last_activity;
+
+    this.role = role ?? UserRole.USER;
 
     this.createdAt = createdAt;
     this.updatedAt = updatedAt;
@@ -53,12 +60,10 @@ export class UserResponse {
       user.email,
       user.isActive,
       user.last_activity,
+      user.role as UserRole,
       user.createdAt,
       user.updatedAt,
       user.deletedAt,
-      undefined,
-      undefined,
-      undefined,
     );
   }
 
@@ -71,8 +76,11 @@ export class UserResponse {
       id: this.id ?? null,
       name: this.name ?? null,
       email: this.email ?? null,
+
       isActive: this.isActive ?? null,
       last_activity: this.last_activity ?? null,
+
+      role: this.role,
 
       createdAt: this.createdAt ?? null,
       updatedAt: this.updatedAt ?? null,

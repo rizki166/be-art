@@ -8,4 +8,6 @@ export interface CreditActivityRepository {
   save(entity: CreditActivityEntity): Promise<CreditActivityEntity>;
   // findByCreditId(creditId: number): Promise<CreditActivityEntity[]>;
   getall(): Promise<CreditActivityResponse[]>;
+  getallByUserId(userId: number): Promise<CreditActivityResponse[]>
+  
 }

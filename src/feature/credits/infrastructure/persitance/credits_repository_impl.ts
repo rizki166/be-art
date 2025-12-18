@@ -20,6 +20,21 @@ export class CreditsRepositoryImpl implements CreditsRepository {
     return data.map((item) => new CreditsResponse(item));
   }
 
+  async addCreditRefund(
+    userId: number,
+    creditAmount: number,
+    activityType: string,
+  ): Promise<CreditEntity> {
+    const credit = this.repo.create({
+      user_id: userId,
+      credit_change: creditAmount,
+      remaining_credit: creditAmount,
+      activity_type: activityType,
+      activity_time: new Date(),
+    });
+
+    return this.repo.save(credit);
+  }
   async findById(id: number): Promise<CreditEntity | null> {
     return await this.repo.findOne({
       where: { id },
@@ -68,8 +83,6 @@ export class CreditsRepositoryImpl implements CreditsRepository {
     });
   }
 
-
-  
   async findActiveCreditsByUser(userId: number): Promise<CreditEntity[]> {
     return this.repo.find({
       where: {

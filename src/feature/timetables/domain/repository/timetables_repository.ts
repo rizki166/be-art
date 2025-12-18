@@ -9,6 +9,6 @@ export interface TimetablesRepository {
   save(entity: ClassEntity): Promise<ClassEntity>;
   removeById(id: number): Promise<void>;
   update(data: Partial<ClassEntity>, id: number): Promise<ClassEntity | null>;
-  markCompletedBefore(date: Date): Promise<void>;
+  markCompletedBefore(): Promise<void>;
   findOne(data: Partial<ClassEntity>): Promise<ClassEntity | null>;
 }

@@ -20,4 +20,9 @@ export interface CreditsRepository {
   findActiveCreditsByUser(userId: number): Promise<CreditEntity[]>;
 
   decreaseCredit(creditId: number, creditUsed: number): Promise<CreditEntity>;
+  addCreditRefund(
+    userId: number,
+    creditAmount: number,
+    activityType: string,
+  ): Promise<CreditEntity>;
 }
