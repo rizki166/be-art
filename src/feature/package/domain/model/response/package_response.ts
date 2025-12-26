@@ -100,3 +100,13 @@ export class PackageResponse {
     );
   }
 }
+export interface MemberPackageResponse {
+  package_id: number;
+  package_name: string;
+  credit: number;
+  validity: number;
+  total_credit: number;
+  remaining_credit: number;
+  expired_at: Date;
+  status: 'ACTIVE' | 'EXPIRED';
+}

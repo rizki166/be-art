@@ -26,4 +26,12 @@ export class PackageService {
   deletePackage(id: number) {
     return this.packageRepository.removeById(id);
   }
+  async getMemberPackages(userId: number) {
+    const packages = await this.packageRepository.findMemberPackages(userId);
+
+    return {
+      active: packages.filter((p) => p.status === 'ACTIVE'),
+      expired: packages.filter((p) => p.status === 'EXPIRED'),
+    };
+  }
 }

@@ -6,9 +6,12 @@ export interface PaymentRepository {
   findAll(): Promise<PaymentEntity[]>;
   findById(id: number): Promise<PaymentEntity | null>;
   findByName(name: string): Promise<PaymentEntity | null>;
+  findByUserid(userId: number): Promise<PaymentEntity[]>;
   create(data: Partial<PaymentEntity>): PaymentEntity;
   save(data: PaymentEntity): Promise<PaymentEntity>;
   update(data: PaymentEntity, id: number): Promise<PaymentEntity | null>;
   removeById(id: number): Promise<void>;
+  findByTransactionId(transactionId: string): Promise<PaymentEntity | null>;
+
   totalspentByUser(userId: number): Promise<number>;
 }
