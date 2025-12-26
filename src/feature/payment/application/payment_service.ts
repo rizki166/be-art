@@ -138,13 +138,11 @@ export class PaymentService {
   async qrisCallback(payload: any) {
     const { referenceId } = payload;
 
-    // 1. Cari payment di database
     const payment =
       await this.paymentRepository.findByTransactionId(referenceId);
     if (!payment) throw new NotFoundException('Payment not found');
 
     try {
-      // 2. Cek status pembayaran ke Duitku
       const res = await axios.get(
         `${process.env.PAYMENT_BASE_URL}/order/checkOrderStatus`,
         {
@@ -153,13 +151,12 @@ export class PaymentService {
         },
       );
 
-      const duitkuStatus = res.data?.data?.status; // 'SUCCESS', 'FAILED', 'PENDING'
+      const duitkuStatus = res.data?.data?.status; 
 
       if (duitkuStatus === 'SUCCESS') {
         payment.status = 'success';
         await this.paymentRepository.save(payment);
 
-        // Generate credit
         const pkg = await this.packageRepository.findById(payment.package_id);
         if (pkg) await this.generateCredit(payment, pkg);
 
@@ -169,7 +166,6 @@ export class PaymentService {
         await this.paymentRepository.save(payment);
         return { status: false, message: 'Payment failed' };
       } else {
-        // masih pending
         return { status: false, message: 'Payment pending' };
       }
     } catch (err) {
@@ -223,7 +219,6 @@ export class PaymentService {
       await queryRunner.release();
     }
   }
-  // payment.service.ts
   async processWebhook(referenceId: string, status: string) {
     const payment =
       await this.paymentRepository.findByTransactionId(referenceId);

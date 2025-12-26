@@ -41,9 +41,6 @@ export class PaymentController {
     };
   }
 
-  // ===============================
-  // CREATE QRIS PAYMENT
-  // ===============================
   @UseGuards(AuthGuard)
   @Post('qris')
   async createQris(@Req() req, @Body() dto: CreatePaymentRequest) {
@@ -57,9 +54,6 @@ export class PaymentController {
       data,
     };
   }
-  // ===============================
-  // QRIS CALLBACK (NO AUTH)
-  // ===============================
   @Post('callback')
   async qrisCallback(@Body() payload: any) {
     const result = await this.paymentService.qrisCallback(payload);
@@ -71,23 +65,17 @@ export class PaymentController {
     };
   }
 
-  // ===============================
-  // GET ALL PAYMENTS (ADMIN)
-  // ===============================
   @Get('all')
   @Post('duitku')
   async handleWebhook(@Body() payload: any) {
-    const referenceId = payload.merchantOrderId; // dari payload Duitku
-    const status = payload.status; // SUCCESS / FAILED / PENDING
+    const referenceId = payload.merchantOrderId;
+    const status = payload.status; 
     return this.paymentService.processWebhook(referenceId, status);
   }
   getPayments() {
     return this.paymentService.findAll();
   }
 
-  // ===============================
-  // GET MY PAYMENTS
-  // ===============================
   @UseGuards(AuthGuard)
   @Get('me')
   getPaymentByUser(@Req() req: AuthenticatedRequest) {
@@ -95,9 +83,6 @@ export class PaymentController {
     return this.paymentService.findByUserid(userId);
   }
 
-  // ===============================
-  // TOTAL SPENT BY USER
-  // ===============================
   @UseGuards(AuthGuard)
   @Get('totalspent')
   totalspentByUser(@Req() req: AuthenticatedRequest) {
@@ -105,17 +90,11 @@ export class PaymentController {
     return this.paymentService.totalspentByUser(userId);
   }
 
-  // ===============================
-  // GET PAYMENT BY ID
-  // ===============================
   @Get(':id')
   getPaymentById(@Param('id') id: number) {
     return this.paymentService.findById(id);
   }
 
-  // ===============================
-  // DELETE PAYMENT
-  // ===============================
   @Delete(':id')
   deletePayment(@Param('id') id: number) {
     return this.paymentService.removeById(id);
