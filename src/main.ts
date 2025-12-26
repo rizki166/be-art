@@ -43,6 +43,10 @@ async function bootstrap() {
       whitelist: true,
     }),
   );
+  console.log('PAYMENT_REPO_ID:', process.env.PAYMENT_REPO_ID);
+  console.log('PAYMENT_TOKEN:', process.env.PAYMENT_TOKEN);
+  console.log('APP_URL:', process.env.APP_URL);
+
   console.log('Database name:', process.env.DATABASE_NAME);
   const port = process.env.PORT || 3000;
   await app.listen(port);
