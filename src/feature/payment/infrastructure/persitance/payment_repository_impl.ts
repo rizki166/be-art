@@ -30,7 +30,34 @@ export class PaymentRepositoryImpl implements PaymentRepository {
   save(data: PaymentEntity): Promise<PaymentEntity> {
     return this.repo.save(data);
   }
+  findByUserid(userId: number) {
+    return this.repo
+      .createQueryBuilder('payment')
+      .leftJoin('payment.package', 'package')
+      .select([
+        'payment.id',
+        'payment.transaction_id',
+        'payment.user_id',
+        'payment.package_id',
+        'payment.amount',
+        'payment.status',
+        'payment.payment_method',
+        'payment.created_at',
 
+        'package.name',
+        'package.price',
+      ])
+      .where('payment.user_id = :userId', { userId })
+      .getMany();
+  }
+
+  async findByTransactionId(
+    transactionId: string,
+  ): Promise<PaymentEntity | null> {
+    return this.repo.findOne({
+      where: { transaction_id: transactionId },
+    });
+  }
   update(data: PaymentEntity, id: number): Promise<PaymentEntity | null> {
     return this.repo.save({ ...data, id });
   }

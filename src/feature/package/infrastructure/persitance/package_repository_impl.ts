@@ -4,12 +4,20 @@ import { PackageRepository } from '../../domain/repository/package_repository';
 import { Injectable } from '@nestjs/common';
 import { getEntityManager } from 'src/shared/provider/transaction_provider';
 import { Repository } from 'typeorm';
+import { MemberPackageResponse } from '../../domain/model/response/package_response';
+import { PaymentEntity } from 'src/feature/payment/domain/model/entities/payment_entity';
+import { CreditEntity } from 'src/feature/credits/domain/model/entities/credits_entity';
 
 @Injectable()
 export class PackageRepositoryImpl implements PackageRepository {
   constructor(
     @InjectRepository(PackageEntity)
     private readonly baseRepo: Repository<PackageEntity>,
+    @InjectRepository(PaymentEntity)
+    private paymentRepo: Repository<PaymentEntity>,
+
+    @InjectRepository(CreditEntity)
+    private creditRepo: Repository<CreditEntity>,
   ) {}
 
   private get repo(): Repository<PackageEntity> {
@@ -43,4 +51,63 @@ export class PackageRepositoryImpl implements PackageRepository {
   async save(entity: PackageEntity): Promise<PackageEntity> {
     return this.repo.save(entity);
   }
+  async findMemberPackages(userId: number) {
+    const payments = await this.paymentRepo.find({
+      where: {
+        user_id: userId,
+        status: 'success',
+      },
+      relations: ['package'],
+      order: { created_at: 'DESC' },
+    });
+
+    if (!payments.length) return [];
+
+    const now = new Date();
+    const result: MemberPackageResponse[] = [];
+
+    for (const payment of payments) {
+      const credits = await this.creditRepo.find({
+        where: {
+          user_id: userId,
+          package: { id: payment.package_id },
+        },
+        order: { expired_at: 'DESC' },
+      });
+
+      if (!credits.length) continue;
+
+      const totalCredit = credits.reduce(
+        (sum, c) => sum + c.total_credit,
+        0,
+      );
+
+      const remainingCredit = credits.reduce(
+        (sum, c) => sum + c.remaining_credit,
+        0,
+      );
+
+      const latestExpired = credits[0].expired_at;
+
+      const status =
+        latestExpired > now && remainingCredit > 0
+          ? 'ACTIVE'
+          : 'EXPIRED';
+
+      result.push({
+        package_id: payment.package.id,
+        package_name: payment.package.name,
+        credit: payment.package.credit,
+        validity: payment.package.validity,
+        total_credit: totalCredit,
+        remaining_credit: remainingCredit,
+        expired_at: latestExpired,
+        status,
+      });
+    }
+
+    return result;
+  }
 }
+
+

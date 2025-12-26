@@ -1,6 +1,6 @@
 import { PackageEntity } from '../model/entities/package_entity';
 import { PackageRequest } from '../model/request/package_request';
-import { PackageResponse } from '../model/response/package_response';
+import { MemberPackageResponse, PackageResponse } from '../model/response/package_response';
 
 export const PACKAGE_REPOSITORY = 'PACKAGE_REPOSITORY';
 
@@ -12,5 +12,6 @@ export interface PackageRepository {
   update(data: PackageRequest, id: number): Promise<PackageEntity | null>;
   removeById(id: number): Promise<void>;
   save(entity: PackageEntity): Promise<PackageEntity>;
+  findMemberPackages(userId: number): Promise<MemberPackageResponse[]>;
   // toResponse(entity: PackageEntity): PackageResponse;
 }

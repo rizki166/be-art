@@ -22,6 +22,7 @@ import { CreditActivityEntity } from 'src/feature/credits/domain/model/entities/
 import { DataSource } from 'typeorm';
 import { CreditEntity } from 'src/feature/credits/domain/model/entities/credits_entity';
 import { PackageEntity } from 'src/feature/package/domain/model/entities/package_entity';
+import axios from 'axios';
 
 @Injectable()
 export class PaymentService {
@@ -77,34 +78,122 @@ export class PaymentService {
       return new PaymentResponse(savedPayment);
     }
 
+    await this.generateCredit(savedPayment, pkg);
+
+    return new PaymentResponse(savedPayment);
+  }
+
+  async createQrisPayment(userId: number, dto: CreatePaymentRequest) {
+    const pkg = await this.packageRepository.findById(dto.package_id);
+    if (!pkg) throw new NotFoundException('Package not found');
+
+    const payment = this.paymentRepository.create({
+      transaction_id: `QRIS-${Date.now()}`,
+      user_id: userId,
+      package_id: pkg.id,
+      amount: pkg.price,
+      payment_method: 'qris',
+      email: dto.email,
+      phone_number: dto.phone_number,
+      status: 'pending',
+    });
+
+    const savedPayment = await this.paymentRepository.save(payment);
+
+    const res = await axios.post(
+      'https://be-payment.lugu.id/api/order/create',
+      {
+        paymentRepositoryId: process.env.PAYMENT_REPO_ID,
+        paymentAmount: payment.amount,
+        paymentMethod: 'SP',
+        merchantOrderId: String(savedPayment.id),
+        productDetails: 'Pembayaran QRIS',
+        expiryPeriod: 100,
+        mode: 'sandbox',
+        firstName: 'Sandbox',
+        lastName: 'User',
+        email: dto.email,
+        address: 'Jakarta',
+        phone: dto.phone_number,
+        returnUrl: `${process.env.APP_URL}`,
+      },
+      {
+        headers: {
+          Token: process.env.PAYMENT_TOKEN,
+          'Content-Type': 'application/json',
+        },
+      },
+    );
+
+    const duitku = res.data?.data;
+
+    return {
+      payment_id: savedPayment.id,
+      transaction_id: savedPayment.transaction_id,
+      qr_string: duitku?.result?.qrString,
+      payment_url: duitku?.result?.paymentUrl,
+    };
+  }
+
+  async qrisCallback(payload: any) {
+    const { referenceId } = payload;
+
+    // 1. Cari payment di database
+    const payment =
+      await this.paymentRepository.findByTransactionId(referenceId);
+    if (!payment) throw new NotFoundException('Payment not found');
+
+    try {
+      // 2. Cek status pembayaran ke Duitku
+      const res = await axios.get(
+        `${process.env.PAYMENT_BASE_URL}/order/checkOrderStatus`,
+        {
+          params: { reference: referenceId },
+          headers: { Token: process.env.PAYMENT_TOKEN },
+        },
+      );
+
+      const duitkuStatus = res.data?.data?.status; // 'SUCCESS', 'FAILED', 'PENDING'
+
+      if (duitkuStatus === 'SUCCESS') {
+        payment.status = 'success';
+        await this.paymentRepository.save(payment);
+
+        // Generate credit
+        const pkg = await this.packageRepository.findById(payment.package_id);
+        if (pkg) await this.generateCredit(payment, pkg);
+
+        return { status: true, message: 'Payment success' };
+      } else if (duitkuStatus === 'FAILED') {
+        payment.status = 'failed';
+        await this.paymentRepository.save(payment);
+        return { status: false, message: 'Payment failed' };
+      } else {
+        // masih pending
+        return { status: false, message: 'Payment pending' };
+      }
+    } catch (err) {
+      console.error(err);
+      return { status: false, message: 'Error verifying payment' };
+    }
+  }
+
+  private async generateCredit(payment: PaymentEntity, pkg: PackageEntity) {
     const queryRunner = this.dataSource.createQueryRunner();
     await queryRunner.connect();
     await queryRunner.startTransaction();
 
     try {
-      const existingActive = await this.creditRepository.findByUserActive(
-        userId,
-        pkg.id,
-      );
-
-      pkg.totalSold = (pkg.totalSold || 0) + 1;
-      pkg.revenue = (pkg.revenue || 0) + pkg.price;
-
-      if (!existingActive) {
-        pkg.active_package_member = (pkg.active_package_member || 0) + 1;
-      }
-
       const expiredDate = new Date();
       expiredDate.setDate(expiredDate.getDate() + (pkg.validity || 30));
 
       const credit = queryRunner.manager.getRepository(CreditEntity).create({
-        user_id: userId,
+        user_id: payment.user_id,
         package_id: pkg.id,
-        remaining_credit: pkg.credit || 0,
-        total_credit: pkg.credit || 0,
+        remaining_credit: pkg.credit,
+        total_credit: pkg.credit,
         expired_at: expiredDate,
-        time_ago: new Date(),
-        payment_id: savedPayment.id,
+        payment_id: payment.id,
       });
 
       const savedCredit = await queryRunner.manager
@@ -114,42 +203,44 @@ export class PaymentService {
       const activity = queryRunner.manager
         .getRepository(CreditActivityEntity)
         .create({
-          activity_type: 'purchase', 
-          credit_change: pkg.credit || 0,
-
-          credit: {
-            id: savedCredit.id,
-          },
-
-          user: {
-            id: userId,
-          },
-
-          payment: {
-            id: savedPayment.id,
-          },
-
-          package: {
-            id: pkg.id,
-          },
+          activity_type: 'purchase',
+          credit_change: pkg.credit,
+          credit: { id: savedCredit.id },
+          user: { id: payment.user_id },
+          payment: { id: payment.id },
+          package: { id: pkg.id },
         });
 
       await queryRunner.manager
         .getRepository(CreditActivityEntity)
         .save(activity);
 
-      await queryRunner.manager.getRepository(PackageEntity).save(pkg);
-
       await queryRunner.commitTransaction();
-    } catch (error) {
+    } catch (e) {
       await queryRunner.rollbackTransaction();
-      console.error(error);
-      throw new Error('Failed to create payment');
+      throw e;
     } finally {
       await queryRunner.release();
     }
+  }
+  // payment.service.ts
+  async processWebhook(referenceId: string, status: string) {
+    const payment =
+      await this.paymentRepository.findByTransactionId(referenceId);
+    if (!payment) throw new NotFoundException('Payment not found');
 
-    return new PaymentResponse(savedPayment);
+    if (status === 'SUCCESS') {
+      payment.status = 'success';
+      await this.paymentRepository.save(payment);
+
+      const pkg = await this.packageRepository.findById(payment.package_id);
+      if (pkg) await this.generateCredit(payment, pkg);
+    } else if (status === 'FAILED') {
+      payment.status = 'failed';
+      await this.paymentRepository.save(payment);
+    }
+
+    return { status: true, message: `Payment ${status} processed` };
   }
 
   async removeById(id: number): Promise<void> {
@@ -162,5 +253,9 @@ export class PaymentService {
 
   async totalspentByUser(userId: number): Promise<number> {
     return this.paymentRepository.totalspentByUser(userId);
+  }
+
+  async findByUserid(userId: number): Promise<PaymentEntity[]> {
+    return this.paymentRepository.findByUserid(userId);
   }
 }

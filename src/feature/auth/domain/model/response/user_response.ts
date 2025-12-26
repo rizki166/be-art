@@ -76,16 +76,12 @@ export class UserResponse {
       id: this.id ?? null,
       name: this.name ?? null,
       email: this.email ?? null,
-
       isActive: this.isActive ?? null,
       last_activity: this.last_activity ?? null,
-
       role: this.role,
-
       createdAt: this.createdAt ?? null,
       updatedAt: this.updatedAt ?? null,
       deletedAt: this.deletedAt ?? null,
-
       totalCredit: this.totalCredit ?? 0,
       remainingCredit: this.remainingCredit ?? 0,
       totalSpent: this.totalSpent ?? 0,
