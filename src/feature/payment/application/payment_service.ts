@@ -87,6 +87,10 @@ export class PaymentService {
     const pkg = await this.packageRepository.findById(dto.package_id);
     if (!pkg) throw new NotFoundException('Package not found');
 
+    const PAYMENT_REPO_ID = '89e07945-5988-4341-ad83-0b63cbc02ae7';
+    const PAYMENT_TOKEN ='aBkn503LALzK7pBvLAdEImW8NEAzwfi589RdPjWfjhnLJirzAmb137Qf9Jde';
+    const APP_URL = 'https://dev-frontend.example.com';
+
     const payment = this.paymentRepository.create({
       transaction_id: `QRIS-${Date.now()}`,
       user_id: userId,
@@ -100,38 +104,49 @@ export class PaymentService {
 
     const savedPayment = await this.paymentRepository.save(payment);
 
-    const res = await axios.post(
-      'https://be-payment.lugu.id/api/order/create',
-      {
-        paymentRepositoryId: process.env.PAYMENT_REPO_ID,
-        paymentAmount: payment.amount,
-        paymentMethod: 'SP',
-        merchantOrderId: String(savedPayment.id),
-        productDetails: 'Pembayaran QRIS',
-        expiryPeriod: 100,
-        mode: 'sandbox',
-        firstName: 'Sandbox',
-        lastName: 'User',
-        email: dto.email,
-        address: 'Jakarta',
-        phone: dto.phone_number,
-        returnUrl: `${process.env.APP_URL}`,
-      },
-      {
-        headers: {
-          Token: process.env.PAYMENT_TOKEN,
-          'Content-Type': 'application/json',
+    let resData;
+    try {
+      const res = await axios.post(
+        'https://be-payment.lugu.id/api/order/create',
+        {
+          paymentRepositoryId: PAYMENT_REPO_ID,
+          paymentAmount: payment.amount,
+          paymentMethod: 'SP',
+          merchantOrderId: String(savedPayment.id),
+          productDetails: 'Pembayaran QRIS',
+          expiryPeriod: 100,
+          mode: 'sandbox',
+          firstName: 'Sandbox',
+          lastName: 'User',
+          email: dto.email,
+          address: 'Jakarta',
+          phone: dto.phone_number,
+          returnUrl: APP_URL,
         },
-      },
-    );
+        {
+          headers: {
+            Token: PAYMENT_TOKEN,
+            'Content-Type': 'application/json',
+          },
+        },
+      );
 
-    const duitku = res.data?.data;
+      resData = res.data?.data;
+    } catch (err: any) {
+      console.error('Duitku API error:', err.response?.data || err.message);
+      throw new Error('Failed to create QRIS payment');
+    }
+
+    if (!resData?.result) {
+      console.error('Duitku response invalid:', resData);
+      throw new Error('Invalid response from payment gateway');
+    }
 
     return {
       payment_id: savedPayment.id,
       transaction_id: savedPayment.transaction_id,
-      qr_string: duitku?.result?.qrString,
-      payment_url: duitku?.result?.paymentUrl,
+      qr_string: resData.result.qrString,
+      payment_url: resData.result.paymentUrl,
     };
   }
 
@@ -151,7 +166,7 @@ export class PaymentService {
         },
       );
 
-      const duitkuStatus = res.data?.data?.status; 
+      const duitkuStatus = res.data?.data?.status;
 
       if (duitkuStatus === 'SUCCESS') {
         payment.status = 'success';
