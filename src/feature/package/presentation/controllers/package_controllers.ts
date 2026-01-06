@@ -12,12 +12,13 @@ import { PackageService } from '../../application/package_service';
 import { PackageRequest } from '../../domain/model/request/package_request';
 import { AuthGuard } from 'src/feature/auth/presentation/guard/auth_guard';
 import { Auth } from 'typeorm';
+import { AdminGuard } from 'src/feature/auth/presentation/guard/admin_guard';
 
 interface AuthenticatedRequest extends Request {
   user?: any;
 }
 
-@Controller('API/package')
+@Controller('api/package')
 export class PackageController {
   constructor(private readonly packageService: PackageService) {}
 
@@ -28,6 +29,18 @@ export class PackageController {
   @Post('create')
   createPackage(@Body() data: PackageRequest) {
     return this.packageService.createPackage(data);
+  }
+
+  @UseGuards(AuthGuard, AdminGuard)
+  @Get('active')
+  getPackagesActive() {
+    return this.packageService.getPackagesActive();
+  }
+
+  @UseGuards(AuthGuard, AdminGuard)
+  @Get('inactive')
+  getPackageInactive() {
+    return this.packageService.getPackageInactive();
   }
 
   @UseGuards(AuthGuard)

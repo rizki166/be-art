@@ -11,4 +11,7 @@ export interface TimetablesRepository {
   update(data: Partial<ClassEntity>, id: number): Promise<ClassEntity | null>;
   markCompletedBefore(): Promise<void>;
   findOne(data: Partial<ClassEntity>): Promise<ClassEntity | null>;
+  findUpcomingClassUser(userId: number): Promise<ClassEntity[]>;
+  findHistoryClassUser(userId: number): Promise<ClassEntity[]>;
+
 }

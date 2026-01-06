@@ -15,6 +15,27 @@ export class TimetablesRepositoryImpl implements TimetablesRepository {
     return this.repo.find();
   }
 
+  findHistoryClassUser(userId: number): Promise<ClassEntity[]> {
+    return this.repo
+      .createQueryBuilder('class')
+      .innerJoin('class.bookings', 'booking')
+      .where('booking.user_id = :userId', { userId })
+      .andWhere('class.date < NOW()')
+      .andWhere('booking.status = :status', { status: 'COMPLETED' })
+      .getMany();
+  }
+
+  findUpcomingClassUser(userId: number): Promise<ClassEntity[]> {
+    return this.repo
+      .createQueryBuilder('class')
+      .innerJoin('class.bookings', 'booking')
+      .where('booking.user_id = :userId', { userId })
+      .andWhere('class.date >= NOW()')
+      .andWhere('booking.status IN (:...statuses)', {
+        statuses: ['BOOKED', 'ATTENDED'],
+      })
+      .getMany();
+  }
   findById(id: number): Promise<ClassEntity | null> {
     return this.repo.findOne({ where: { id } });
   }

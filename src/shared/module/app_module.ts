@@ -17,6 +17,7 @@ import { PaymentModule } from 'src/feature/payment/presentation/module/payment_m
 import { TimetablesModule } from 'src/feature/timetables/presentation/module/timetables_module';
 import { CreditModule } from 'src/feature/credits/presentation/module/credits_module';
 import { BookingModule } from 'src/feature/booking/presentation/module/booking_module';
+import { InvoiceModule } from 'src/feature/invoice/presentation/module/invoice_module';
 // import { UploadModule } from './multer_module';
 
 @Module({
@@ -30,6 +31,7 @@ import { BookingModule } from 'src/feature/booking/presentation/module/booking_m
     TimetablesModule,
     CreditModule,
     BookingModule,
+    InvoiceModule,
     // UploadModule
     ScheduleModule.forRoot(),
   ],

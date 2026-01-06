@@ -42,6 +42,20 @@ export class TimeTablesController {
   // //     data: result,
   // //   };
   // // }
+
+  @UseGuards(AuthGuard)
+  @Get('upcoming')
+  getUpcomingTimetable(@Req() req: AuthenticatedRequest) {
+    const userId = req.user.id;
+    return this.timetablesService.findUpcomingClassUser(userId);
+  }
+  @UseGuards(AuthGuard)
+  @Get('history')
+  getHistoryTimetable(@Req() req: AuthenticatedRequest) {
+    const userId = req.user.id;
+    return this.timetablesService.findHistoryClassUser(userId);
+  }
+
   @Get('all')
   getTimetable() {
     return this.timetablesService.findAll();

@@ -9,6 +9,9 @@ export class PackageResponse {
   credit: number | null;
   discount: number | null;
   price: number | null;
+  discount_type: string | null;
+  final_price: number | null;
+  status: string | null;
   active_package_member: number | null;
   expired_package_member: number | null;
   created_at: Date | null;
@@ -23,6 +26,10 @@ export class PackageResponse {
     credit: number | null,
     discount: number | null,
     price: number | null,
+    discount_type: string | null,
+    final_price: number | null,
+    status: string | null,
+
     active_package_member: number | null,
     expired_package_member: number | null,
     created_at: Date | null,
@@ -36,6 +43,9 @@ export class PackageResponse {
     this.credit = credit;
     this.discount = discount;
     this.price = price;
+    this.discount_type = discount_type;
+    this.final_price = final_price;
+    this.status = status;
     this.active_package_member = this.active_package_member;
     this.expired_package_member = expired_package_member;
     this.created_at = created_at;
@@ -55,6 +65,9 @@ export class PackageResponse {
       entity.credit,
       Number(entity.discount),
       Number(entity.price),
+      entity.discount_type,
+      Number(entity.final_price),
+      entity.status,
       entity.active_package_member,
       entity.expired_package_member,
       entity.created_at,
@@ -76,6 +89,9 @@ export class PackageResponse {
       credit: this.credit,
       discount: this.discount,
       price: this.price,
+      discount_type: this.discount_type,
+      final_price: this.final_price,
+      status: this.status,
       active_package_member: this.active_package_member,
       expired_package_member: this.expired_package_member,
       createdAt: this.created_at,
@@ -93,6 +109,9 @@ export class PackageResponse {
       pkg.credit,
       pkg.discount,
       pkg.price,
+      pkg.discount_type,
+      pkg.final_price,
+      pkg.status,
       pkg.activePackageMember,
       pkg.expiredPackageMember,
       pkg.createdAt,
@@ -106,6 +125,10 @@ export interface MemberPackageResponse {
   credit: number;
   validity: number;
   total_credit: number;
+  price: number;
+  discount: number;
+  discount_type: 'PERCENT' | 'NOMINAL'  ;
+  final_price: number;
   remaining_credit: number;
   expired_at: Date;
   status: 'ACTIVE' | 'EXPIRED';

@@ -10,6 +10,7 @@ import { CreditEntity } from '../../feature/credits/domain/model/entities/credit
 import { BookingClassEntity } from '../../feature/booking/domain/model/entities/booking_entity';
 import { UserVerificationEntity } from '../../feature/auth/domain/model/entities/user_verification_entity';
 import { CreditActivityEntity } from '../../feature/credits/domain/model/entities/credits_activity';
+import { InvoiceEntity } from '../../feature/invoice/domain/model/entities/invoice_entity';
 
 export function dbConfiguration(): DataSourceOptions {
   const isProd = process.env.NODE_ENV === 'production';
@@ -31,6 +32,7 @@ export function dbConfiguration(): DataSourceOptions {
       BookingClassEntity,
       UserVerificationEntity,
       CreditActivityEntity,
+      InvoiceEntity
     ],
     migrations: [
       isProd

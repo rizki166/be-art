@@ -12,6 +12,6 @@ export interface PaymentRepository {
   update(data: PaymentEntity, id: number): Promise<PaymentEntity | null>;
   removeById(id: number): Promise<void>;
   findByTransactionId(transactionId: string): Promise<PaymentEntity | null>;
-
+  findAllWithPackage(): Promise<PaymentEntity[]>;
   totalspentByUser(userId: number): Promise<number>;
 }

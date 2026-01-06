@@ -18,7 +18,7 @@ import {
   BookingClassRepository,
 } from '../domain/repository/booking_repository';
 import { DataSource, QueryRunner } from 'typeorm';
-import { CreditService } from 'src/feature/credits/application/credit_service';
+// import { CreditService } from 'src/feature/credits/application/credit_service';
 import { UserEntity } from 'src/feature/auth/domain/model/entities/user_entity';
 import { BookingStatus } from '../domain/model/entities/enum';
 import { CreditEntity } from 'src/feature/credits/domain/model/entities/credits_entity';
@@ -28,6 +28,7 @@ import {
   CREDIT_ACTIVITY_REPOSITORY,
   CreditActivityRepository,
 } from 'src/feature/credits/domain/repository/credit_activity_repository';
+import { CreditService } from 'src/feature/credits/application/credit_service';
 
 @Injectable()
 export class BookingClassService {
@@ -83,7 +84,7 @@ export class BookingClassService {
     const activeCredits = await this.creditRepo.findActiveCreditsByUser(userId);
 
     if (!activeCredits.length) {
-      throw new BadRequestException('User has no active credits');
+      throw new BadRequestException('No active credit found');
     }
 
     const totalCredits = activeCredits.reduce(
@@ -98,6 +99,7 @@ export class BookingClassService {
     const booking = queryRunner.manager.create(BookingClassEntity, {
       user: { id: userId },
       class: { id: classId },
+      credit_used: creditNeed,
       status: BookingStatus.Confirmed,
       created_at: new Date(),
     });
@@ -160,6 +162,7 @@ export class BookingClassService {
         message: 'Booking success',
         booking_status: booking.status,
         remaining_capacity: kelas.remaining_capacity,
+
         class_status: kelas.status,
       };
     } catch (error) {
@@ -170,37 +173,33 @@ export class BookingClassService {
     }
   }
 
-async bookViaAdmin(
-  adminUserId: number,
-  userId: number,
-  classId: number,
-) {
-  const queryRunner = this.dataSource.createQueryRunner();
-  await queryRunner.connect();
-  await queryRunner.startTransaction();
+  async bookViaAdmin(adminUserId: number, userId: number, classId: number) {
+    const queryRunner = this.dataSource.createQueryRunner();
+    await queryRunner.connect();
+    await queryRunner.startTransaction();
 
-  try {
-    const { booking, kelas } = await this.handleBookClass(
-      queryRunner,
-      userId,
-      classId,
-    );
+    try {
+      const { booking, kelas } = await this.handleBookClass(
+        queryRunner,
+        userId,
+        classId,
+      );
 
-    await queryRunner.commitTransaction();
+      await queryRunner.commitTransaction();
 
-    return {
-      message: 'Booking success',
-      booking_status: booking.status,
-      remaining_capacity: kelas.remaining_capacity,
-      class_status: kelas.status,
-    };
-  } catch (error) {
-    await queryRunner.rollbackTransaction();
-    throw error;
-  } finally {
-    await queryRunner.release();
+      return {
+        message: 'Booking success',
+        booking_status: booking.status,
+        remaining_capacity: kelas.remaining_capacity,
+        class_status: kelas.status,
+      };
+    } catch (error) {
+      await queryRunner.rollbackTransaction();
+      throw error;
+    } finally {
+      await queryRunner.release();
+    }
   }
-}
 
   async findAllClassUser(userId: number) {
     return this.bookingRepo.findAllClassBookingUser(userId);
@@ -233,13 +232,8 @@ async bookViaAdmin(
       const creditToRefund = booking.class.credit_required;
 
       const credits = await manager.find(CreditEntity, {
-        where: {
-          user_id: userId,
-        },
-        order: {
-          expired_at: 'ASC',
-          created_at: 'ASC',
-        },
+        where: { user_id: userId },
+        order: { expired_at: 'ASC', created_at: 'ASC' },
       });
 
       if (!credits.length) {
@@ -251,11 +245,9 @@ async bookViaAdmin(
       await manager.save(booking);
 
       booking.class.remaining_capacity += 1;
-
       if (booking.class.status === 'FULL') {
         booking.class.status = 'AVAILABLE';
       }
-
       await manager.save(ClassEntity, booking.class);
 
       let remainingRefund = creditToRefund;
@@ -264,14 +256,12 @@ async bookViaAdmin(
         if (remainingRefund <= 0) break;
 
         const refundable = credit.total_credit - credit.remaining_credit;
-
         if (refundable <= 0) continue;
 
         const refund = Math.min(refundable, remainingRefund);
 
         credit.remaining_credit += refund;
         remainingRefund -= refund;
-
         await manager.save(CreditEntity, credit);
 
         await manager.save(CreditActivityEntity, {
@@ -290,12 +280,45 @@ async bookViaAdmin(
 
       return {
         status: true,
-        message: 'Class cancelled & credit refunded',
+        message: 'Class cancelled & credit refunded successfully',
       };
     });
   }
 
   async getBookingId(id: number) {
     return this.bookingRepo.findById(id);
+  }
+  async getUserUpcomingClasses(userId: number) {
+    const bookings = await this.bookingRepo.findUserUpcomingClasses(userId);
+
+    return bookings.map((b) => ({
+      bookingId: b.id,
+      classId: b.class.id,
+      nameClass: b.class.name_class,
+      typeClass: b.class.type_class,
+      instructor: b.class.instructor,
+      date: b.class.date,
+      duration: b.class.duration,
+      creditUsed: b.class.credit_required,
+      bookingStatus: b.status,
+      classStatus: b.class.status,
+    }));
+  }
+
+  async getUserHistoryClasses(userId: number) {
+    const bookings = await this.bookingRepo.findUserHistoryClasses(userId);
+
+    return bookings.map((b) => ({
+      bookingId: b.id,
+      classId: b.class.id,
+      nameClass: b.class.name_class,
+      typeClass: b.class.type_class,
+      instructor: b.class.instructor,
+      date: b.class.date,
+      duration: b.class.duration,
+      creditUsed: b.class.credit_required,
+      bookingStatus: b.status,
+      classStatus: b.class.status,
+    }));
   }
 }

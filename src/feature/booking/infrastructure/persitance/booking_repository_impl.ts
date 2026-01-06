@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { BookingClassEntity } from '../../domain/model/entities/booking_entity';
 import { BookingClassRepository } from '../../domain/repository/booking_repository';
+import { BookingStatus } from '../../domain/model/entities/enum';
 
 @Injectable()
 export class BookingClassRepositoryImpl implements BookingClassRepository {
@@ -22,6 +23,27 @@ export class BookingClassRepositoryImpl implements BookingClassRepository {
       where: { id },
       relations: ['user', 'class'],
     });
+  }
+  async findUserUpcomingClasses(userId: number): Promise<BookingClassEntity[]> {
+    return this.repo
+      .createQueryBuilder('booking')
+      .leftJoinAndSelect('booking.class', 'class')
+      .where('booking.user_id = :userId', { userId })
+      .andWhere('booking.status != :canceled', {
+        canceled: BookingStatus.CANCELLED,
+      })
+      .andWhere('class.date > NOW()')
+      .orderBy('class.date', 'ASC')
+      .getMany();
+  }
+
+  async findUserHistoryClasses(userId: number): Promise<BookingClassEntity[]> {
+    return this.repo
+      .createQueryBuilder('booking')
+      .leftJoinAndSelect('booking.class', 'class')
+      .where('booking.user_id = :userId', { userId })
+      .orderBy('class.date', 'DESC')
+      .getMany();
   }
 
   findAllClassBookingUser(userId: number): Promise<BookingClassEntity[]> {

@@ -25,6 +25,9 @@ export class CreditEntity {
   @Column({ type: 'timestamp', nullable: true })
   time_ago: Date;
 
+  @Column({ type: 'int', default: 0 })
+  expired_credit: number; 
+
   @Column({ type: 'timestamp', nullable: true })
   expired_at: Date;
 
@@ -56,11 +59,11 @@ export class CreditEntity {
   updated_at: Date;
 
   @Column({ type: 'varchar', length: 255, nullable: true })
-  activity_type: string; 
+  activity_type: string;
 
   @Column({ type: 'int', nullable: true })
-  credit_change: number; 
+  credit_change: number;
 
   @Column({ type: 'timestamp', nullable: true })
-  activity_time: Date; 
+  activity_time: Date;
 }

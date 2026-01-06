@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Inject,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 // import { CreateTimetablesRequest } from '../domain/model/request/credits_request';
@@ -15,7 +16,7 @@ import {
 //   ,
 // } from '../domain/repository/timetables_repository';
 // import { ClassEntity } from '../domain/model/entities/credits_entity';
-import { LessThan } from 'typeorm';
+import { DataSource, LessThan, MoreThan } from 'typeorm';
 import {
   CREDITS_REPOSITORY,
   CreditsRepository,
@@ -26,10 +27,15 @@ import {
   CREDIT_ACTIVITY_REPOSITORY,
   CreditActivityRepository,
 } from '../domain/repository/credit_activity_repository';
+import { CreditEntity } from '../domain/model/entities/credits_entity';
+import { CreditActivityEntity } from '../domain/model/entities/credits_activity';
+import { Cron, CronExpression } from '@nestjs/schedule';
 
 @Injectable()
 export class CreditService {
+  private readonly logger = new Logger(CreditService.name);
   constructor(
+    private readonly dataSource: DataSource,
     @Inject(CREDITS_REPOSITORY)
     private readonly CreditsRepository: CreditsRepository,
 
@@ -101,7 +107,6 @@ export class CreditService {
   }
 
   async getAllCreditActivity() {
-
     return this.CreditActivityRepository.getall();
   }
 
@@ -109,4 +114,83 @@ export class CreditService {
     return this.CreditActivityRepository.getallByUserId(userId);
   }
 
+@Cron(CronExpression.EVERY_HOUR) 
+  async handleExpiredCredits() {
+    const creditRepo = this.dataSource.getRepository(CreditEntity);
+    const activityRepo = this.dataSource.getRepository(CreditActivityEntity);
+
+    const expiredCredits = await creditRepo.find({
+      where: {
+        expired_at: LessThan(new Date()),
+        remaining_credit: MoreThan(0),
+      },
+      relations: ['user', 'package', 'payment'],
+    });
+
+    if (!expiredCredits.length) {
+      this.logger.log('No expired credits found');
+      return;
+    }
+
+    for (const credit of expiredCredits) {
+      const expiredAmount = credit.remaining_credit;
+
+      // 🔒 SAFETY GUARD
+      if (expiredAmount <= 0) continue;
+
+      await this.dataSource.transaction(async (manager) => {
+        // 1️⃣ update credit
+        credit.remaining_credit = 0;
+        credit.expired_credit = (credit.expired_credit ?? 0) + expiredAmount;
+
+        await manager.save(CreditEntity, credit);
+
+        // 2️⃣ insert activity (HANYA SEKALI)
+        const activity = manager.create(CreditActivityEntity, {
+          credit,
+          user: credit.user,
+          package: credit.package,
+          payment: credit.payment,
+          activity_type: 'EXPIRED',
+          credit_change: -expiredAmount,
+        });
+
+        await manager.save(CreditActivityEntity, activity);
+      });
+
+      this.logger.log(
+        `EXPIRED | user:${credit.user.id} credit:${credit.id} amount:${expiredAmount}`,
+      );
+    }
+  }
+
+  // async getActiveCredits(userId: number) {
+  //   if (!userId || isNaN(Number(userId))) {
+  //     throw new BadRequestException('User ID not valid');
+  //   }
+
+  //   const creditRepo = this.dataSource.getRepository(CreditEntity);
+
+  //   const credits = await creditRepo.find({
+  //     where: {
+  //       user: { id: userId },
+  //     },
+  //   });
+
+  //   const totalActiveCredits = credits.reduce((sum, credit) => {
+  //     if (
+  //       credit.expired_at &&
+  //       new Date(credit.expired_at) > new Date()
+  //     ) {
+  //       return sum + credit.remaining_credit;
+  //     }
+  //     return sum;
+  //   }, 0);
+
+  //   return {
+  //     status: true,
+  //     message: 'Success get total active credits',
+  //     total_active_credits: totalActiveCredits,
+  //   };
+  // }
 }

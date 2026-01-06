@@ -5,7 +5,9 @@ import {
   IsOptional,
   Min,
   Max,
+  IsEnum,
 } from 'class-validator';
+import { DiscountType, PackageStatus } from '../entities/package_entity';
 
 export class PackageRequest {
   @IsString()
@@ -13,39 +15,25 @@ export class PackageRequest {
 
   @IsInt()
   @Min(1)
-  validity: number; 
-
-  @IsInt()
-  @Min(0)
-  @IsOptional()
-  total_sold?: number;
-
-  @IsNumber({ maxDecimalPlaces: 2 })
-  @Min(0)
-  @IsOptional()
-  revenue?: number;
+  validity: number;
 
   @IsInt()
   @Min(0)
   credit: number;
 
-  @IsNumber({ maxDecimalPlaces: 2 })
-  @Min(0)
-  @Max(100)
-  @IsOptional()
-  discount?: number;
-
-  @IsNumber({ maxDecimalPlaces: 2 })
+  @IsNumber()
   @Min(0)
   price: number;
 
-  @IsInt()
+  @IsNumber()
   @Min(0)
   @IsOptional()
-  active_package_member?: number;
+  discount?: number;
 
-  @IsInt()
-  @Min(0)
+  @IsEnum(DiscountType)
+  discount_type: DiscountType;
+
+  @IsEnum(PackageStatus)
   @IsOptional()
-  expired_package_member?: number;
+  status?: PackageStatus;
 }
