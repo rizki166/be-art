@@ -30,6 +30,9 @@ export class PackageRequest {
   @IsOptional()
   discount?: number;
 
+  @IsOptional()
+  @Min(0)
+  final_price?: number;
   @IsEnum(DiscountType)
   discount_type: DiscountType;
 

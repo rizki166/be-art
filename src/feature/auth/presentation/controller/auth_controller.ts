@@ -34,6 +34,8 @@ export class AuthController {
     const role = signInDto.role || UserRole.USER;
 
     const result = await this.authService.register({
+      name: signInDto.name,
+      phone: signInDto.phone,
       email: signInDto.email,
       password: signInDto.password,
       role: role,
@@ -51,9 +53,9 @@ export class AuthController {
     const role = signInDto.role || UserRole.USER;
     const result = await this.authService.registerViaAdmin({
       email: signInDto.email,
-      // name: signInDto.name,
+      name: signInDto.name,
       password: signInDto.password,
-      // phone: signInDto.phone,
+      phone: signInDto.phone,
       role: role,
     });
     return result;

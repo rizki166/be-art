@@ -14,6 +14,9 @@ export class PaymentRepositoryImpl implements PaymentRepository {
   findAll(): Promise<PaymentEntity[]> {
     return this.repo.find({
       relations: ['package', 'user'],
+      order: {
+        created_at: 'DESC',
+      },
     });
   }
 

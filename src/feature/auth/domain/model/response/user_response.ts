@@ -10,7 +10,7 @@ export class UserResponse {
   last_activity?: Date;
 
   role: UserRole;
-
+  phone?: string;
   createdAt?: Date;
   updatedAt?: Date;
   deletedAt?: Date;
@@ -26,6 +26,7 @@ export class UserResponse {
     isActive?: boolean,
     last_activity?: Date,
     role?: UserRole,
+    phone?: string,
     createdAt?: Date,
     updatedAt?: Date,
     deletedAt?: Date,
@@ -42,6 +43,7 @@ export class UserResponse {
 
     this.role = role ?? UserRole.USER;
 
+    this.phone = phone;
     this.createdAt = createdAt;
     this.updatedAt = updatedAt;
     this.deletedAt = deletedAt;
@@ -61,6 +63,7 @@ export class UserResponse {
       user.isActive,
       user.last_activity,
       user.role as UserRole,
+      user.phone,
       user.createdAt,
       user.updatedAt,
       user.deletedAt,
@@ -79,6 +82,7 @@ export class UserResponse {
       isActive: this.isActive ?? null,
       last_activity: this.last_activity ?? null,
       role: this.role,
+      phone: this.phone ?? null,
       createdAt: this.createdAt ?? null,
       updatedAt: this.updatedAt ?? null,
       deletedAt: this.deletedAt ?? null,
