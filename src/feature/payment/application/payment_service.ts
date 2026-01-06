@@ -27,10 +27,11 @@ import { InvoiceEntity } from 'src/feature/invoice/domain/model/entities/invoice
 
 @Injectable()
 export class PaymentService {
- private readonly PAYMENT_REPO_ID = '89e07945-5988-4341-ad83-0b63cbc02ae7';
-  private readonly PAYMENT_TOKEN = 'aBkn503LALzK7pBvLAdEImW8NEAzwfi589RdPjWfjhnLJirzAmb137Qf9Jde';
+  private readonly PAYMENT_REPO_ID = '89e07945-5988-4341-ad83-0b63cbc02ae7';
+  private readonly PAYMENT_TOKEN =
+    'aBkn503LALzK7pBvLAdEImW8NEAzwfi589RdPjWfjhnLJirzAmb137Qf9Jde';
   private readonly BASE_URL = 'https://be-payment.lugu.id/api/order/create';
-   
+
   constructor(
     private readonly dataSource: DataSource,
 
@@ -94,91 +95,84 @@ export class PaymentService {
       invoiceId: invoiceId ?? 0,
     };
   }
-  // ie va
 
   async createPaymentDuitku(userId: number, dto: any) {
-    // 1️⃣ Ambil paket
     const pkg = await this.packageRepository.findById(dto.package_id);
     if (!pkg) throw new NotFoundException('Package not found');
 
-    // 2️⃣ Simpan payment di DB
     const payment = this.paymentRepository.create({
       transaction_id: `TRX-${Date.now()}`,
       user_id: userId,
       package_id: pkg.id,
-      amount: pkg.price,
-      payment_method: dto.payment_method, // BC, M2, VA, QRIS, dll
+      amount: pkg.final_price,
+      payment_method: dto.payment_method,
       email: dto.email,
       phone_number: dto.phone_number,
       status: 'pending',
     });
+
     const savedPayment = await this.paymentRepository.save(payment);
 
-    // 3️⃣ Payload request ke Duitku
     const payload = {
       paymentRepositoryId: this.PAYMENT_REPO_ID,
       paymentAmount: payment.amount,
-      paymentMethod: dto.payment_method || '', // bisa kosong
+      paymentMethod: dto.payment_method, 
       merchantOrderId: String(savedPayment.id),
       productDetails: pkg.name,
       expiryPeriod: 100,
-      mode: 'sandbox', // bisa diganti 'prod'
-      firstName: dto.firstName || 'Customer',
-      lastName: dto.lastName || 'User',
+      mode: 'sandbox',
+      firstName: 'Customer',
+      lastName: 'User',
       email: dto.email,
-      address: dto.address || 'Jakarta',
       phone: dto.phone_number,
-      returnUrl: dto.returnUrl || 'https://yourdomain.com/api/payment/callback/duitku',
+      returnUrl: 'https://yourdomain.com/payment/success',
     };
 
-    // 4️⃣ Request ke Duitku
-    try {
-      const res = await axios.post(this.BASE_URL, payload, {
-        headers: {
-          Token: this.PAYMENT_TOKEN,
-          'Content-Type': 'application/json',
-        },
-      });
+    const res = await axios.post(this.BASE_URL, payload, {
+      headers: {
+        Token: this.PAYMENT_TOKEN,
+        'Content-Type': 'application/json',
+      },
+    });
 
-      const data = res.data?.data?.result;
-      if (!data) throw new Error('Invalid response from Duitku');
+    const result = res.data?.data?.result;
+    if (!result) throw new Error('Invalid Duitku response');
 
-      savedPayment.va_number = data.vaNumber || null;
-      await this.paymentRepository.save(savedPayment);
+    savedPayment.va_number = result.vaNumber || null;
+    await this.paymentRepository.save(savedPayment);
 
-      return {
-        payment_id: savedPayment.id,
-        transaction_id: savedPayment.transaction_id,
-        va_number: data.vaNumber || null,
-        payment_url: data.paymentUrl,
-        amount: savedPayment.amount,
-        status: savedPayment.status,
-      };
-    } catch (err) {
-      console.error('Duitku API error:', err.response?.data || err.message);
-      throw new Error('Failed to create payment');
-    }
+    return {
+      payment_id: savedPayment.id,
+      transaction_id: savedPayment.transaction_id,
+      amount: savedPayment.amount,
+      va_number: result.vaNumber,
+      qr_string: result.qrString,
+      payment_url: result.paymentUrl,
+      status: savedPayment.status,
+    };
   }
 
-  // 5️⃣ Callback handler
   async callback(payload: any) {
-    const reference = payload.reference || payload.referenceId; // VA / QRIS bisa beda key
-    const status = payload.status || payload.statusMessage; // bisa SUCCESS / FAILED / PENDING
+  const merchantOrderId = payload.merchantOrderId;
+  const resultCode = payload.resultCode; 
 
-    const payment = await this.paymentRepository.findById(Number(reference));
-    if (!payment) throw new NotFoundException('Payment not found');
+  const payment = await this.paymentRepository.findById(
+    Number(merchantOrderId.replace('MPODD-', ''))
+  );
 
-    if (status === 'SUCCESS') {
-      payment.status = 'success';
-      await this.paymentRepository.save(payment);
-      // TODO: generate credit / invoice jika perlu
-    } else if (status === 'FAILED') {
-      payment.status = 'failed';
-      await this.paymentRepository.save(payment);
-    }
+  if (!payment) throw new NotFoundException('Payment not found');
 
-    return { status: true, message: `Payment ${status} processed` };
+  if (resultCode === '00') {
+    payment.status = 'success';
+  } else {
+    payment.status = 'failed';
   }
+
+  await this.paymentRepository.save(payment);
+
+  return { status: true };
+}
+
 
   private async generateCredit(
     payment: PaymentEntity,

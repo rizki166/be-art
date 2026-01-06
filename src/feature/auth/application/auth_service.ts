@@ -122,8 +122,8 @@ export class AuthService {
     const user = await this.usersService.create({
       email: data.email,
       password: data.password,
-      // phone: data.phone,
-      // name: data.name,
+      phone: data.phone,
+      name: data.name,
       role: data.role ?? UserRole.USER,
     });
 

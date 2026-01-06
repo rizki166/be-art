@@ -3,8 +3,11 @@ import { UserRole } from '../enum/user_role';
 
 export class RegisterUserRequest {
   // @IsString()
-  // @MinLength(2)
-  // name: string;
+  @MinLength(2)
+  name: string;
+
+  @IsString()
+  phone: string;
 
   @IsString()
   @MinLength(4)
