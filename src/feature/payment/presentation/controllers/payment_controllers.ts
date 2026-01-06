@@ -11,6 +11,7 @@ import {
   Query,
   HttpCode,
   HttpStatus,
+  NotFoundException,
 } from '@nestjs/common';
 import { Request, Response } from 'express';
 import { AuthGuard } from 'src/feature/auth/presentation/guard/auth_guard';
@@ -44,13 +45,13 @@ export class PaymentController {
   }
 
   @UseGuards(AuthGuard)
-  @Post('qris')
+  @Post('duitku')
   async createQris(
     @Req() req: AuthenticatedRequest,
     @Body() dto: CreatePaymentRequest,
   ) {
     const userId = req.user.id;
-    const data = await this.paymentService.createQrisPayment(userId, dto);
+    const data = await this.paymentService.createPaymentDuitku(userId, dto);
 
     return {
       status: true,
@@ -60,22 +61,22 @@ export class PaymentController {
   }
 
   @Post('callback')
-  async qrisCallback(@Body() payload: any) {
-    const result = await this.paymentService.qrisCallback(payload);
-
-    return {
-      status: true,
-      message: 'Callback processed',
-      data: result,
-    };
+  async callback(@Body() payload: any, @Res() res: Response) {
+    try {
+      const result = await this.paymentService.callback(payload);
+      return res.status(200).json(result);
+    } catch (err: any) {
+      console.error('Callback error:', err.message);
+      return res.status(400).json({ status: 'failed', message: err.message });
+    }
   }
 
-  @Post('duitku')
-  async handleWebhook(@Body() payload: any) {
-    const referenceId = payload.merchantOrderId;
-    const status = payload.status;
-    return this.paymentService.processWebhook(referenceId, status);
-  }
+  // @Post('duitku')
+  // async handleWebhook(@Body() payload: any) {
+  //   const referenceId = payload.merchantOrderId;
+  //   const status = payload.status;
+  //   return this.paymentService.processWebhook(referenceId, status);
+  // }
 
   @Get('all')
   getPayments() {
@@ -226,16 +227,26 @@ export class PaymentController {
     const userId = req.user.id;
     return this.paymentService.totalspentByUser(userId);
   }
+  // @UseGuards(AuthGuard)
+  // @Post('duitku')
+  // async duitku(
+  //   @Body() dto: CreatePaymentRequest,
+  //   @Req() req: AuthenticatedRequest,
+  // ) {
+  //   const userId = req.user.id;
+  //   return await this.paymentService.createDuitkuVAPayment(userId, dto);
+  // }
 
-  @Get('check-payment/:transactionId')
-  async checkPayment(@Param('transactionId') transactionId: string) {
-    return this.paymentService.checkPaymentStatus(transactionId);
-  }
+  // @Get('check-payment/:transactionId')
+  // async checkPayment(@Param('transactionId') transactionId: string) {
+  //   return this.paymentService.checkPaymentStatus(transactionId);
+  // }
   @Get(':id')
-  getPaymentById(@Param('id') id: number) {
-    return this.paymentService.findById(id);
+  async getPayment(@Param('id') id: string) {
+    const payment = await this.paymentService.findById(Number(id));
+    if (!payment) throw new NotFoundException('Payment not found');
+    return { status: true, message: 'Success', data: payment };
   }
-
   @Delete(':id')
   deletePayment(@Param('id') id: number) {
     return this.paymentService.removeById(id);

@@ -60,7 +60,8 @@ export class PaymentEntity {
   @Column({ type: 'varchar', default: 'pending' })
   status: string;
 
-  
+  @Column({ type: 'varchar', nullable: true })
+  va_number?: string;
   
   @CreateDateColumn({ name: 'created_at', type: 'timestamp', precision: 6 })
   created_at: Date;
