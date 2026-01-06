@@ -1,4 +1,4 @@
-import { Inject, Injectable, NotFoundException,Logger } from '@nestjs/common';
+import { Inject, Injectable, NotFoundException, Logger } from '@nestjs/common';
 import { CreatePaymentRequest } from '../domain/model/request/payment_request';
 import { PaymentResponse } from '../domain/model/response/payment_response';
 import {
@@ -28,11 +28,9 @@ import { Cron, CronExpression } from '@nestjs/schedule';
 
 @Injectable()
 export class PaymentService {
-
-      private readonly logger = new Logger(PaymentService.name)
+  private readonly logger = new Logger(PaymentService.name);
   constructor(
     private readonly dataSource: DataSource,
-
 
     @Inject(PAYMENT_REPOSITORY)
     private readonly paymentRepository: PaymentRepository,
@@ -96,13 +94,14 @@ export class PaymentService {
   }
 
   async createQrisPayment(userId: number, dto: CreatePaymentRequest) {
+    // Ambil package
     const pkg = await this.packageRepository.findById(dto.package_id);
     if (!pkg) throw new NotFoundException('Package not found');
 
     const PAYMENT_REPO_ID = '89e07945-5988-4341-ad83-0b63cbc02ae7';
     const PAYMENT_TOKEN =
       'aBkn503LALzK7pBvLAdEImW8NEAzwfi589RdPjWfjhnLJirzAmb137Qf9Jde';
-    const APP_URL = 'http://localhost:3000/api/payment/callback';
+    const APP_URL = 'https://dev-be-mila-pilates.lugu.id/api/payment/callback';
 
     const payment = this.paymentRepository.create({
       transaction_id: `QRIS-${Date.now()}`,
@@ -117,23 +116,23 @@ export class PaymentService {
 
     const savedPayment = await this.paymentRepository.save(payment);
 
-    let resData;
-    try {
-      const payload: any = {
-        paymentRepositoryId: PAYMENT_REPO_ID,
-        paymentAmount: payment.amount,
-        merchantOrderId: String(savedPayment.id),
-        productDetails: 'Pembayaran QRIS',
-        expiryPeriod: 100,
-        mode: 'sandbox',
-        firstName: 'Sandbox',
-        lastName: 'User',
-        email: dto.email,
-        address: 'Jakarta',
-        phone: dto.phone_number,
-        returnUrl: APP_URL,
-      };
+    const payload = {
+      paymentRepositoryId: PAYMENT_REPO_ID,
+      paymentAmount: savedPayment.amount,
+      paymentMethod: 'SP',
+      merchantOrderId: `MPODD-${savedPayment.id}`,
+      productDetails: 'Pembayaran QRIS',
+      expiryPeriod: 100,
+      mode: 'sandbox',
+      firstName: 'Sandbox',
+      lastName: 'User',
+      email: dto.email,
+      address: 'Jakarta',
+      phone: dto.phone_number,
+      returnUrl: APP_URL,
+    };
 
+    try {
       const res = await axios.post(
         'https://be-payment.lugu.id/api/order/create',
         payload,
@@ -145,62 +144,56 @@ export class PaymentService {
         },
       );
 
-      resData = res.data?.data;
+      const resData = res.data?.data;
+
+      if (!resData) throw new Error('Invalid response from payment gateway');
+
+      const qrString = resData.qrString || resData.result?.qrString;
+      const paymentUrl = resData.paymentUrl || resData.result?.paymentUrl;
+
+      if (!qrString || !paymentUrl) {
+        throw new Error('QRIS string or payment URL missing');
+      }
+
+      return {
+        status: true,
+        message: 'Success',
+        data: {
+          payment_id: savedPayment.id,
+          transaction_id: savedPayment.transaction_id,
+          qr_string: qrString,
+          payment_url: paymentUrl,
+        },
+      };
     } catch (err: any) {
       console.error('Duitku API error:', err.response?.data || err.message);
       throw new Error('Failed to create QRIS payment');
     }
-
-    if (!resData?.result) {
-      console.error('Duitku response invalid:', resData);
-      throw new Error('Invalid response from payment gateway');
-    }
-
-    return {
-      payment_id: savedPayment.id,
-      transaction_id: savedPayment.transaction_id,
-      qr_string: resData.result.qrString,
-      payment_url: resData.result.paymentUrl,
-    };
   }
 
   async qrisCallback(payload: any) {
-    const { referenceId } = payload;
-
-    const payment =
-      await this.paymentRepository.findByTransactionId(referenceId);
+    const paymentId = Number(payload.merchantOrderId.replace('MPODD-', ''));
+    const payment = await this.paymentRepository.findById(paymentId);
     if (!payment) throw new NotFoundException('Payment not found');
 
-    try {
-      const res = await axios.get(
-        `${process.env.PAYMENT_BASE_URL}/order/checkOrderStatus`,
-        {
-          params: { reference: referenceId },
-          headers: { Token: process.env.PAYMENT_TOKEN },
-        },
-      );
-
-      const duitkuStatus = res.data?.data?.status;
-
-      if (duitkuStatus === 'SUCCESS') {
-        payment.status = 'success';
-        await this.paymentRepository.save(payment);
-
-        const pkg = await this.packageRepository.findById(payment.package_id);
-        if (pkg) await this.generateCredit(payment, pkg);
-
-        return { status: true, message: 'Payment success' };
-      } else if (duitkuStatus === 'FAILED') {
-        payment.status = 'failed';
-        await this.paymentRepository.save(payment);
-        return { status: false, message: 'Payment failed' };
-      } else {
-        return { status: false, message: 'Payment pending' };
-      }
-    } catch (err) {
-      console.error(err);
-      return { status: false, message: 'Error verifying payment' };
+    if (payload.resultCode === '00') {
+      payment.status = 'success';
+      await this.paymentRepository.save(payment);
+      const pkg = await this.packageRepository.findById(payment.package_id);
+      if (pkg) await this.generateCredit(payment, pkg);
+      return { status: 'success' };
+    } else {
+      payment.status = 'failed';
+      await this.paymentRepository.save(payment);
+      return { status: 'failed' };
     }
+  }
+
+  async checkPaymentStatus(transactionId: string) {
+    const payment =
+      await this.paymentRepository.findByTransactionId(transactionId);
+    if (!payment) throw new NotFoundException('Payment not found');
+    return { status: payment.status };
   }
 
   private async generateCredit(

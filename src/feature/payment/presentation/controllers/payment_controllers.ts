@@ -227,6 +227,10 @@ export class PaymentController {
     return this.paymentService.totalspentByUser(userId);
   }
 
+  @Get('check-payment/:transactionId')
+  async checkPayment(@Param('transactionId') transactionId: string) {
+    return this.paymentService.checkPaymentStatus(transactionId);
+  }
   @Get(':id')
   getPaymentById(@Param('id') id: number) {
     return this.paymentService.findById(id);
