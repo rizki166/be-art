@@ -1,4 +1,12 @@
-import { Controller, Get, Param, Patch, Post, Req, UseGuards } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Param,
+  Patch,
+  Post,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
 import { BookingClassService } from '../../application/booking_service';
 import { AuthGuard } from 'src/feature/auth/presentation/guard/auth_guard';
 import { AdminGuard } from 'src/feature/auth/presentation/guard/admin_guard';
@@ -12,6 +20,20 @@ export class BookingClassController {
   book(@Req() req, @Param('classId') classId: number) {
     const userId = req.user.id;
     return this.bookingClassService.bookClass(userId, classId);
+  }
+
+  @UseGuards(AuthGuard)
+  @Get('class/upcoming')
+  getUserUpcomingClasses(@Req() req) {
+    const userId = req.user.id;
+    return this.bookingClassService.getUserUpcomingClasses(userId);
+  }
+
+  @UseGuards(AuthGuard)
+  @Get('class/history')
+  getUserHistoryClasses(@Req() req) {
+    const userId = req.user.id;
+    return this.bookingClassService.getUserHistoryClasses(userId);
   }
 
   @UseGuards(AuthGuard, AdminGuard)

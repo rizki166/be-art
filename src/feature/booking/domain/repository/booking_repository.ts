@@ -11,8 +11,9 @@ export interface BookingClassRepository {
     userId: number,
     classId: number,
   ): Promise<BookingClassEntity | null>;
-
+  findUserUpcomingClasses(userId: number): Promise<BookingClassEntity[]>;
   // cancelClassfromUser(userId: number, classId: number): Promise<void>;
+  findUserHistoryClasses(userId: number): Promise<BookingClassEntity[]>;
   findAllClassBookingUser(userId: number): Promise<BookingClassEntity[]>;
   create(data: Partial<BookingClassEntity>): BookingClassEntity;
   save(entity: BookingClassEntity): Promise<BookingClassEntity>;

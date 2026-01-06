@@ -1,4 +1,4 @@
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { Inject, Injectable, NotFoundException,Logger } from '@nestjs/common';
 import { CreatePaymentRequest } from '../domain/model/request/payment_request';
 import { PaymentResponse } from '../domain/model/response/payment_response';
 import {
@@ -23,11 +23,16 @@ import { DataSource } from 'typeorm';
 import { CreditEntity } from 'src/feature/credits/domain/model/entities/credits_entity';
 import { PackageEntity } from 'src/feature/package/domain/model/entities/package_entity';
 import axios from 'axios';
+import { InvoiceEntity } from 'src/feature/invoice/domain/model/entities/invoice_entity';
+import { Cron, CronExpression } from '@nestjs/schedule';
 
 @Injectable()
 export class PaymentService {
+
+      private readonly logger = new Logger(PaymentService.name)
   constructor(
     private readonly dataSource: DataSource,
+
 
     @Inject(PAYMENT_REPOSITORY)
     private readonly paymentRepository: PaymentRepository,
@@ -50,10 +55,14 @@ export class PaymentService {
     return this.paymentRepository.findById(id);
   }
 
+  async findAllWithPackage(): Promise<PaymentEntity[]> {
+    return this.paymentRepository.findAllWithPackage();
+  }
+
   async createPayment(
     userId: number,
     dto: CreatePaymentRequest,
-  ): Promise<PaymentResponse> {
+  ): Promise<PaymentResponse & { invoiceId: number }> {
     const pkg = await this.packageRepository.findById(dto.package_id);
     if (!pkg) throw new NotFoundException('Package not found');
 
@@ -74,13 +83,16 @@ export class PaymentService {
 
     const savedPayment = await this.paymentRepository.save(payment);
 
-    if (savedPayment.status !== 'success') {
-      return new PaymentResponse(savedPayment);
+    let invoiceId: number | null = null;
+
+    if (savedPayment.status === 'success') {
+      invoiceId = await this.generateCredit(savedPayment, pkg);
     }
 
-    await this.generateCredit(savedPayment, pkg);
-
-    return new PaymentResponse(savedPayment);
+    return {
+      ...new PaymentResponse(savedPayment),
+      invoiceId: invoiceId ?? 0,
+    };
   }
 
   async createQrisPayment(userId: number, dto: CreatePaymentRequest) {
@@ -88,8 +100,9 @@ export class PaymentService {
     if (!pkg) throw new NotFoundException('Package not found');
 
     const PAYMENT_REPO_ID = '89e07945-5988-4341-ad83-0b63cbc02ae7';
-    const PAYMENT_TOKEN ='aBkn503LALzK7pBvLAdEImW8NEAzwfi589RdPjWfjhnLJirzAmb137Qf9Jde';
-    const APP_URL = 'https://dev-frontend.example.com';
+    const PAYMENT_TOKEN =
+      'aBkn503LALzK7pBvLAdEImW8NEAzwfi589RdPjWfjhnLJirzAmb137Qf9Jde';
+    const APP_URL = 'http://localhost:3000/api/payment/callback';
 
     const payment = this.paymentRepository.create({
       transaction_id: `QRIS-${Date.now()}`,
@@ -106,23 +119,24 @@ export class PaymentService {
 
     let resData;
     try {
+      const payload: any = {
+        paymentRepositoryId: PAYMENT_REPO_ID,
+        paymentAmount: payment.amount,
+        merchantOrderId: String(savedPayment.id),
+        productDetails: 'Pembayaran QRIS',
+        expiryPeriod: 100,
+        mode: 'sandbox',
+        firstName: 'Sandbox',
+        lastName: 'User',
+        email: dto.email,
+        address: 'Jakarta',
+        phone: dto.phone_number,
+        returnUrl: APP_URL,
+      };
+
       const res = await axios.post(
         'https://be-payment.lugu.id/api/order/create',
-        {
-          paymentRepositoryId: PAYMENT_REPO_ID,
-          paymentAmount: payment.amount,
-          paymentMethod: 'SP',
-          merchantOrderId: String(savedPayment.id),
-          productDetails: 'Pembayaran QRIS',
-          expiryPeriod: 100,
-          mode: 'sandbox',
-          firstName: 'Sandbox',
-          lastName: 'User',
-          email: dto.email,
-          address: 'Jakarta',
-          phone: dto.phone_number,
-          returnUrl: APP_URL,
-        },
+        payload,
         {
           headers: {
             Token: PAYMENT_TOKEN,
@@ -189,7 +203,10 @@ export class PaymentService {
     }
   }
 
-  private async generateCredit(payment: PaymentEntity, pkg: PackageEntity) {
+  private async generateCredit(
+    payment: PaymentEntity,
+    pkg: PackageEntity,
+  ): Promise<number> {
     const queryRunner = this.dataSource.createQueryRunner();
     await queryRunner.connect();
     await queryRunner.startTransaction();
@@ -226,7 +243,30 @@ export class PaymentService {
         .getRepository(CreditActivityEntity)
         .save(activity);
 
+      const invoice = queryRunner.manager.getRepository(InvoiceEntity).create({
+        invoiceNumber: `INV-${Date.now()}`,
+        payment: { id: payment.id },
+        paymentID: payment.id,
+        currency: 'IDR',
+        subTotal: payment.amount,
+        discount: 0,
+        total: payment.amount,
+        status: 'paid',
+        productName: pkg.name,
+        nameUser: payment.name_in_card ?? 'Customer',
+        emailUser: payment.email,
+        phoneNumberUser: payment.phone_number,
+        quantityProduct: 1,
+        unitPriceProduct: payment.amount,
+        totalPriceProduct: payment.amount,
+      });
+
+      const savedInvoice = await queryRunner.manager
+        .getRepository(InvoiceEntity)
+        .save(invoice);
+
       await queryRunner.commitTransaction();
+      return savedInvoice.id;
     } catch (e) {
       await queryRunner.rollbackTransaction();
       throw e;
@@ -234,6 +274,7 @@ export class PaymentService {
       await queryRunner.release();
     }
   }
+
   async processWebhook(referenceId: string, status: string) {
     const payment =
       await this.paymentRepository.findByTransactionId(referenceId);
@@ -267,5 +308,30 @@ export class PaymentService {
 
   async findByUserid(userId: number): Promise<PaymentEntity[]> {
     return this.paymentRepository.findByUserid(userId);
+  }
+  async expirePendingPayments(): Promise<void> {
+    const payments = await this.paymentRepository.findAll();
+    const now = new Date();
+
+    for (const payment of payments) {
+      if (payment.status === 'pending') {
+        const createdAt = new Date(payment.created_at);
+        const diffMinutes = (now.getTime() - createdAt.getTime()) / 1000 / 60;
+
+        if (diffMinutes > 30) {
+          payment.status = 'failed';
+          await this.paymentRepository.save(payment);
+          this.logger.log(
+            `Payment ${payment.transaction_id} expired and marked as failed`,
+          );
+        }
+      }
+    }
+  }
+
+  @Cron(CronExpression.EVERY_5_MINUTES)
+  handleCron() {
+    this.logger.log('Running cron job: expire pending payments');
+    this.expirePendingPayments();
   }
 }

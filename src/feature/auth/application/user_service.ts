@@ -70,10 +70,15 @@ export class UserService {
       const response = UserResponse.convertFromEntity(user)!;
 
       const totalCredit =
-        user.credits?.reduce((s, c) => s + c.total_credit, 0) ?? 0;
+        user.credits?.reduce((sum, c) => sum + c.total_credit, 0) ?? 0;
+
       const remainingCredit =
-        user.credits?.reduce((s, c) => s + c.remaining_credit, 0) ?? 0;
-      const totalSpent = user.payments?.reduce((s, p) => s + p.amount, 0) ?? 0;
+        user.credits?.reduce((sum, c) => sum + c.remaining_credit, 0) ?? 0;
+
+      const totalSpent =
+        user.payments
+          ?.filter((p) => p.status === 'success') 
+          .reduce((sum, p) => sum + p.amount, 0) ?? 0;
 
       response.totalCredit = totalCredit;
       response.remainingCredit = remainingCredit;
@@ -82,21 +87,24 @@ export class UserService {
       return response;
     });
   }
+
   async findByIdWithSummary(id: number) {
     const user =
       await this.usersRepository.findUserByIdWithCreditsAndPayments(id);
-
     if (!user) return null;
 
     const response = UserResponse.convertFromEntity(user)!;
 
     const totalCredit =
-      user.credits?.reduce((s, c) => s + c.total_credit, 0) ?? 0;
+      user.credits?.reduce((sum, c) => sum + c.total_credit, 0) ?? 0;
 
     const remainingCredit =
-      user.credits?.reduce((s, c) => s + c.remaining_credit, 0) ?? 0;
+      user.credits?.reduce((sum, c) => sum + c.remaining_credit, 0) ?? 0;
 
-    const totalSpent = user.payments?.reduce((s, p) => s + p.amount, 0) ?? 0;
+    const totalSpent =
+      user.payments
+        ?.filter((p) => p.status === 'success') 
+        .reduce((sum, p) => sum + p.amount, 0) ?? 0;
 
     response.totalCredit = totalCredit;
     response.remainingCredit = remainingCredit;
@@ -104,6 +112,7 @@ export class UserService {
 
     return response;
   }
+
   async profile(id: number) {
     return await this.usersRepository.findById(id);
   }

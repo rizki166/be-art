@@ -12,7 +12,9 @@ export class PaymentRepositoryImpl implements PaymentRepository {
   ) {}
 
   findAll(): Promise<PaymentEntity[]> {
-    return this.repo.find();
+    return this.repo.find({
+      relations: ['package', 'user'],
+    });
   }
 
   findById(id: number): Promise<PaymentEntity | null> {
@@ -64,6 +66,11 @@ export class PaymentRepositoryImpl implements PaymentRepository {
 
   async removeById(id: number): Promise<void> {
     await this.repo.delete(id);
+  }
+  async findAllWithPackage(): Promise<PaymentEntity[]> {
+    return this.repo.find({
+      relations: ['package', 'user'],
+    });
   }
   async totalspentByUser(userId: number): Promise<number> {
     const result = await this.repo

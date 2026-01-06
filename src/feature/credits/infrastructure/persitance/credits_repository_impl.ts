@@ -29,8 +29,8 @@ export class CreditsRepositoryImpl implements CreditsRepository {
       user_id: userId,
       credit_change: creditAmount,
       remaining_credit: creditAmount,
-      activity_type: activityType,
-      activity_time: new Date(),
+      // activity_type: activityType,
+      // activity_time: new Date(),
     });
 
     return this.repo.save(credit);
