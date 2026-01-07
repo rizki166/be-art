@@ -52,9 +52,9 @@ export class PaymentService {
     return this.paymentRepository.findAll();
   }
 
-  // async findById(id: number): Promise<PaymentEntity | null> {
-  //   return this.paymentRepository.findById(id);
-  // }
+  async findById(id: number): Promise<PaymentEntity | null> {
+    return this.paymentRepository.findById(id);
+  }
 
   async findAllWithPackage(): Promise<PaymentEntity[]> {
     return this.paymentRepository.findAllWithPackage();
@@ -68,24 +68,27 @@ export class PaymentService {
     if (!pkg) throw new NotFoundException('Package not found');
 
     const payment = this.paymentRepository.create({
+      transaction_id: `TRX-${Date.now()}`,
       user_id: userId,
       package_id: dto.package_id,
-      amount: pkg.final_price, 
+      amount: pkg.price,
       payment_method: dto.payment_method,
       name_in_card: dto.name_in_card,
+      // card_number: dto.card_number,
+      // card_expired: dto.card_expired,
+      // cvv_cvc: dto.cvv_cvc,
       email: dto.email,
       phone_number: dto.phone_number,
-
-      status: 'pending',
+      status: dto.payment_method === 'credit_card' ? 'success' : 'pending',
     });
 
     const savedPayment = await this.paymentRepository.save(payment);
 
     let invoiceId: number | null = null;
 
-    // if (savedPayment.status === 'success') {
-    //   invoiceId = await this.generateCredit(savedPayment, pkg);
-    // }
+    if (savedPayment.status === 'success') {
+      invoiceId = await this.generateCredit(savedPayment, pkg);
+    }
 
     return {
       ...new PaymentResponse(savedPayment),
@@ -97,154 +100,161 @@ export class PaymentService {
     const pkg = await this.packageRepository.findById(dto.package_id);
     if (!pkg) throw new NotFoundException('Package not found');
 
-    const payment = await this.paymentRepository.save(
-      this.paymentRepository.create({
-        user_id: userId,
-        package_id: pkg.id,
-        amount: pkg.final_price,
-        payment_method: dto.payment_method,
-        email: dto.email,
-        phone_number: dto.phone_number,
-        status: 'pending',
-      }),
-    );
+    const payment = this.paymentRepository.create({
+      transaction_id: `TRX-${Date.now()}`,
+      user_id: userId,
+      package_id: pkg.id,
+      amount: pkg.final_price,
+      payment_method: dto.payment_method,
+      email: dto.email,
+      phone_number: dto.phone_number,
+      status: 'pending',
+    });
 
+    const savedPayment = await this.paymentRepository.save(payment);
     const payload = {
+      paymentRepositoryId: this.PAYMENT_REPO_ID,
       merchantCode: this.PAYMENT_REPO_ID,
       paymentAmount: payment.amount,
       paymentMethod: dto.payment_method,
       merchantOrderId: payment.id.toString(),
       productDetails: pkg.name,
+      expiryPeriod: 100,
+      mode: 'sandbox',
+      firstName: 'Customer',
+      lastName: 'User',
+
       email: dto.email,
       phoneNumber: dto.phone_number,
       callbackUrl: 'https://api.mirapirates.co.id/api/payment/callback',
       returnUrl: 'https://dev.mirapilates.co.id/payment/success',
     };
-
     const res = await axios.post(this.BASE_URL, payload, {
       headers: {
+        Token: this.PAYMENT_TOKEN,
         'Content-Type': 'application/json',
-        Authorization: this.PAYMENT_TOKEN,
       },
     });
 
-    const result = res.data?.data;
+    const result = res.data?.data?.result;
     if (!result) throw new Error('Invalid Duitku response');
 
-    payment.va_number = result.vaNumber || null;
-    payment.qr_string = result.qrString || null;
-    payment.payment_url = result.paymentUrl || null;
-    await this.paymentRepository.save(payment);
+    savedPayment.va_number = result.vaNumber || null;
+    await this.paymentRepository.save(savedPayment);
 
     return {
-      payment_id: payment.id,
-      transaction_id: payment.id.toString(),
-      amount: payment.amount,
-      va_number: payment.va_number,
-      qr_string: payment.qr_string,
-      payment_url: payment.payment_url,
-      status: payment.status,
+      payment_id: savedPayment.id,
+      transaction_id: savedPayment.transaction_id,
+      amount: savedPayment.amount,
+      va_number: result.vaNumber,
+      qr_string: result.qrString,
+      payment_url: result.paymentUrl,
+      status: savedPayment.status,
     };
   }
 
   async callback(payload: any) {
-    const paymentId = Number(payload.merchantOrderId);
+    const merchantOrderId = payload.merchantOrderId;
     const resultCode = payload.resultCode;
 
-    const payment = await this.paymentRepository.findById(paymentId);
+    const payment = await this.paymentRepository.findById(
+      Number(merchantOrderId.replace('MPODD-', '')),
+    );
+
     if (!payment) throw new NotFoundException('Payment not found');
 
     if (payment.status === 'success') {
       return { status: true, message: 'Already processed' };
     }
 
-    if (resultCode !== '00') {
+    if (resultCode === '00') {
+      payment.status = 'success';
+      await this.paymentRepository.save(payment);
+
+      const pkg = await this.packageRepository.findById(payment.package_id);
+      if (!pkg) throw new NotFoundException('Package not found');
+
+      await this.generateCredit(payment, pkg);
+    } else {
       payment.status = 'failed';
       await this.paymentRepository.save(payment);
-      return { status: true };
     }
-
-    const pkg = await this.packageRepository.findById(payment.package_id);
-    if (!pkg) throw new NotFoundException('Package not found');
-
-    await this.generateCredit(payment, pkg);
-
-    payment.status = 'success';
-    await this.paymentRepository.save(payment);
 
     return { status: true };
   }
 
-  private async generateCredit(payment: PaymentEntity, pkg: PackageEntity) {
-    const qr = this.dataSource.createQueryRunner();
-    await qr.connect();
-    await qr.startTransaction();
+  private async generateCredit(
+    payment: PaymentEntity,
+    pkg: PackageEntity,
+  ): Promise<number> {
+    const queryRunner = this.dataSource.createQueryRunner();
+    await queryRunner.connect();
+    await queryRunner.startTransaction();
 
     try {
-      const expiredAt = new Date();
-      expiredAt.setDate(expiredAt.getDate() + pkg.validity);
+      const expiredDate = new Date();
+      expiredDate.setDate(expiredDate.getDate() + (pkg.validity || 30));
 
-      const credit = await qr.manager.save(
-        CreditEntity,
-        qr.manager.create(CreditEntity, {
-          user_id: payment.user_id,
-          package_id: pkg.id,
-          total_credit: pkg.credit,
-          remaining_credit: pkg.credit,
-          expired_at: expiredAt,
-          payment_id: payment.id,
-        }),
-      );
+      const credit = queryRunner.manager.getRepository(CreditEntity).create({
+        user_id: payment.user_id,
+        package_id: pkg.id,
+        remaining_credit: pkg.credit,
+        total_credit: pkg.credit,
+        expired_at: expiredDate,
+        payment_id: payment.id,
+      });
 
-      await qr.manager.save(
-        CreditActivityEntity,
-        qr.manager.create(CreditActivityEntity, {
+      const savedCredit = await queryRunner.manager
+        .getRepository(CreditEntity)
+        .save(credit);
+
+      const activity = queryRunner.manager
+        .getRepository(CreditActivityEntity)
+        .create({
           activity_type: 'purchase',
           credit_change: pkg.credit,
-          credit: { id: credit.id },
+          credit: { id: savedCredit.id },
           user: { id: payment.user_id },
           payment: { id: payment.id },
           package: { id: pkg.id },
-        }),
-      );
+        });
 
-      const invoice = await qr.manager.save(
-        InvoiceEntity,
-        qr.manager.create(InvoiceEntity, {
-          invoiceNumber: `INV-${Date.now()}`,
-          paymentID: payment.id,
-          payment: { id: payment.id },
-          currency: 'IDR',
-          subTotal: payment.amount,
-          total: payment.amount,
-          status: 'paid',
-          productName: pkg.name,
-          emailUser: payment.email,
-          phoneNumberUser: payment.phone_number,
-        }),
-      );
+      await queryRunner.manager
+        .getRepository(CreditActivityEntity)
+        .save(activity);
 
-      payment.invoice_id = invoice.id;
-      await qr.manager.save(payment);
+      const invoice = queryRunner.manager.getRepository(InvoiceEntity).create({
+        invoiceNumber: `INV-${Date.now()}`,
+        payment: { id: payment.id },
+        paymentID: payment.id,
+        currency: 'IDR',
+        subTotal: payment.amount,
+        discount: 0,
+        total: payment.amount,
+        status: 'paid',
+        productName: pkg.name,
+        nameUser: payment.name_in_card ?? 'Customer',
+        emailUser: payment.email,
+        phoneNumberUser: payment.phone_number,
+        quantityProduct: 1,
+        unitPriceProduct: payment.amount,
+        totalPriceProduct: payment.amount,
+      });
 
-      await qr.commitTransaction();
-    } catch (err) {
-      await qr.rollbackTransaction();
-      throw err;
+      const savedInvoice = await queryRunner.manager
+        .getRepository(InvoiceEntity)
+        .save(invoice);
+
+      await queryRunner.commitTransaction();
+      return savedInvoice.id;
+    } catch (e) {
+      await queryRunner.rollbackTransaction();
+      throw e;
     } finally {
-      await qr.release();
+      await queryRunner.release();
     }
   }
 
-  async findById(id: number) {
-    const payment = await this.paymentRepository.findById(id);
-    if (!payment) throw new NotFoundException('Payment not found');
-
-    return {
-      status: payment.status,
-      invoice_id: payment.invoice_id,
-    };
-  }
   async processWebhook(referenceId: string, status: string) {
     const payment =
       await this.paymentRepository.findByTransactionId(referenceId);
