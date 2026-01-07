@@ -16,40 +16,47 @@ export class PaymentEntity {
   @PrimaryGeneratedColumn()
   id: number;
 
-  @Column({ type: 'varchar', length: 100, nullable: false })
-  transaction_id: string;
+  @Column({ type: 'varchar', length: 100, nullable: true })
+  transaction_id?: string;
 
+  
   @ManyToOne(() => UserEntity)
   @JoinColumn({ name: 'user_id' })
   user: UserEntity;
 
-  @Column({ type: 'int', nullable: false })
+  @Column({ type: 'int' })
   user_id: number;
 
   @ManyToOne(() => PackageEntity)
   @JoinColumn({ name: 'package_id' })
   package: PackageEntity;
 
-  @Column({ type: 'int', nullable: false })
+  @Column({ type: 'int' })
   package_id: number;
 
-  @Column({ type: 'int', default: 0 })
+  @Column({ type: 'int' })
   amount: number;
 
   @Column({ type: 'varchar', length: 50 })
   payment_method: string;
 
+  @Column({ type: 'varchar', default: 'pending' })
+  status: 'pending' | 'success' | 'failed';
+
+  @Column({ type: 'varchar', nullable: true })
+  va_number?: string;
+
+  @Column({ type: 'text', nullable: true })
+  qr_string?: string;
+
+  @Column({ type: 'text', nullable: true })
+  payment_url?: string;
+
+  @Column({ type: 'int', nullable: true })
+  invoice_id?: number;
+
   @Column({ type: 'varchar', nullable: true })
   name_in_card?: string;
-
-  @Column({ type: 'varchar', nullable: true })
-  card_number?: string;
-
-  @Column({ type: 'varchar', nullable: true })
-  card_expired?: string;
-
-  @Column({ type: 'varchar', nullable: true })
-  cvv_cvc?: string;
 
   @Column({ type: 'varchar', nullable: true })
   email?: string;
@@ -57,15 +64,9 @@ export class PaymentEntity {
   @Column({ type: 'varchar', nullable: true })
   phone_number?: string;
 
-  @Column({ type: 'varchar', default: 'pending' })
-  status: string;
-
-  @Column({ type: 'varchar', nullable: true })
-  va_number?: string;
-  
-  @CreateDateColumn({ name: 'created_at', type: 'timestamp', precision: 6 })
+  @CreateDateColumn({ name: 'created_at' })
   created_at: Date;
 
-  @UpdateDateColumn({ name: 'updated_at', type: 'timestamp', precision: 6 })
+  @UpdateDateColumn({ name: 'updated_at' })
   updated_at: Date;
 }
