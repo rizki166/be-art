@@ -67,7 +67,8 @@ export class CreditActivityResponse {
     if (entity.payment) {
       this.payment_id = {
         id: entity.payment.id,
-        transaction_id: entity.payment.transaction_id,
+        transaction_id: entity.payment.transaction_id!,
+        // transaction_id: entity.payment?.transaction_id,
         amount: entity.payment.amount,
         payment_method: entity.payment.payment_method,
         status: entity.payment.status,
