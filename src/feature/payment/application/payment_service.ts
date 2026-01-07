@@ -117,7 +117,7 @@ export class PaymentService {
       productDetails: pkg.name,
       email: dto.email,
       phoneNumber: dto.phone_number,
-      callbackUrl: 'https://api.mirapilates.co.id/api/payment/callback',
+      callbackUrl: 'https://api.mirapirates.co.id/api/payment/callback',
       returnUrl: 'https://dev.mirapilates.co.id/payment/success',
     };
 
