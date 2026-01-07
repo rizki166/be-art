@@ -116,8 +116,8 @@ export class PaymentService {
     const payload = {
       paymentRepositoryId: this.PAYMENT_REPO_ID,
       paymentAmount: payment.amount,
-      paymentMethod: dto.payment_method, 
-      merchantOrderId: String(savedPayment.id),
+      paymentMethod: dto.payment_method,
+      merchantOrderId: `MPODD-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
       productDetails: pkg.name,
       expiryPeriod: 100,
       mode: 'sandbox',
@@ -153,26 +153,34 @@ export class PaymentService {
   }
 
   async callback(payload: any) {
-  const merchantOrderId = payload.merchantOrderId;
-  const resultCode = payload.resultCode; 
+    const merchantOrderId = payload.merchantOrderId;
+    const resultCode = payload.resultCode;
 
-  const payment = await this.paymentRepository.findById(
-    Number(merchantOrderId.replace('MPODD-', ''))
-  );
+    const payment = await this.paymentRepository.findById(
+      Number(merchantOrderId.replace('MPODD-', '')),
+    );
 
-  if (!payment) throw new NotFoundException('Payment not found');
+    if (!payment) throw new NotFoundException('Payment not found');
 
-  if (resultCode === '00') {
-    payment.status = 'success';
-  } else {
-    payment.status = 'failed';
+    if (payment.status === 'success') {
+      return { status: true, message: 'Already processed' };
+    }
+
+    if (resultCode === '00') {
+      payment.status = 'success';
+      await this.paymentRepository.save(payment);
+
+      const pkg = await this.packageRepository.findById(payment.package_id);
+      if (!pkg) throw new NotFoundException('Package not found');
+
+      await this.generateCredit(payment, pkg);
+    } else {
+      payment.status = 'failed';
+      await this.paymentRepository.save(payment);
+    }
+
+    return { status: true };
   }
-
-  await this.paymentRepository.save(payment);
-
-  return { status: true };
-}
-
 
   private async generateCredit(
     payment: PaymentEntity,
