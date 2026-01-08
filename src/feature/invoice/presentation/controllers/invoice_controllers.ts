@@ -5,14 +5,18 @@ import {
   Res,
   HttpException,
   HttpStatus,
+  UseGuards,
 } from '@nestjs/common';
-import { Response } from 'express'; // <= ini penting
+import { Response } from 'express';
 import { InvoiceService } from '../../application/invoice_service';
+import { AuthGuard } from 'src/feature/auth/presentation/guard/auth_guard';
+import { AdminGuard } from 'src/feature/auth/presentation/guard/admin_guard';
 
 @Controller('api/invoice')
 export class InvoiceController {
   constructor(private readonly invoiceService: InvoiceService) {}
 
+  @UseGuards(AuthGuard, AdminGuard)
   @Get()
   async getAllInvoices() {
     const invoices = await this.invoiceService.findAll();
@@ -35,14 +39,10 @@ export class InvoiceController {
   }
 
   @Get(':id/pdf')
-  async getInvoicePdf(
-    @Param('id') id: string,
-    @Res() res: Response, 
-  ) {
+  async getInvoicePdf(@Param('id') id: string, @Res() res: Response) {
     try {
       const invoiceId = parseInt(id, 10);
 
-      
       const pdfBuffer = await this.invoiceService.generatePdf(invoiceId);
       res.setHeader('Content-Type', 'application/pdf');
       res.setHeader(
@@ -51,8 +51,7 @@ export class InvoiceController {
       );
       res.setHeader('Content-Length', pdfBuffer.length);
 
-      
-      res.send(pdfBuffer); 
+      res.send(pdfBuffer);
     } catch (error) {
       console.error(error);
       throw new HttpException(
@@ -60,5 +59,10 @@ export class InvoiceController {
         HttpStatus.INTERNAL_SERVER_ERROR,
       );
     }
+  }
+
+  @Get('payment/:paymentId')
+  getByPaymentId(@Param('paymentId') paymentId: string) {
+    return this.invoiceService.getByPaymentId(Number(paymentId));
   }
 }

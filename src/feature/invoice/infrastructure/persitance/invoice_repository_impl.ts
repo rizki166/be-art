@@ -19,4 +19,11 @@ export class InvoiceRepositoryImpl implements InvoiceRepository {
   findById(id: number): Promise<InvoiceEntity | null> {
     return this.repo.findOneBy({ id });
   }
+  findByPaymentId(paymentId: number): Promise<InvoiceEntity | null> {
+    return this.repo.findOne({
+      where: {
+        paymentID: paymentId, 
+      },
+    });
+  }
 }
