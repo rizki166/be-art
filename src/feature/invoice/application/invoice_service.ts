@@ -116,4 +116,17 @@ export class InvoiceService {
 
     return Buffer.concat(buffers);
   }
+
+  async getByPaymentId(paymentId: number) {
+    const invoice = await this.invoiceRepository.findByPaymentId(paymentId);
+
+    if (!invoice) {
+      throw new NotFoundException('Invoice not found for this payment');
+    }
+
+    return {
+      status: true,
+      data: invoice,
+    };
+  }
 }
