@@ -223,25 +223,29 @@ export class PaymentService {
     payment: PaymentEntity,
     pkg: PackageEntity,
   ): Promise<number> {
-    console.log('================ GENERATE CREDIT START ================');
-    console.log('[generateCredit] payment:', payment);
-    console.log('[generateCredit] package:', pkg);
+    console.log('[generateCredit] START', { paymentId: payment.id });
 
     const queryRunner = this.dataSource.createQueryRunner();
-    console.log('[generateCredit] queryRunner created');
-
     await queryRunner.connect();
-    console.log('[generateCredit] queryRunner connected');
-
     await queryRunner.startTransaction();
-    console.log('[generateCredit] transaction START');
 
     try {
+      // 🔒 LOCK PACKAGE ROW
+      const lockedPackage = await queryRunner.manager
+        .createQueryBuilder(PackageEntity, 'p')
+        .setLock('pessimistic_write')
+        .where('p.id = :id', { id: pkg.id })
+        .getOne();
+
+      if (!lockedPackage) {
+        throw new Error('Package not found (locked)');
+      }
+
+      // ✅ CREATE CREDIT
       const expiredDate = new Date();
       expiredDate.setDate(expiredDate.getDate() + (pkg.validity || 30));
-      console.log('[generateCredit] expiredDate:', expiredDate);
 
-      const credit = queryRunner.manager.getRepository(CreditEntity).create({
+      const credit = queryRunner.manager.create(CreditEntity, {
         user_id: payment.user_id,
         package_id: pkg.id,
         remaining_credit: pkg.credit,
@@ -250,44 +254,37 @@ export class PaymentService {
         payment_id: payment.id,
       });
 
-      console.log('[generateCredit] credit BEFORE SAVE:', credit);
+      const savedCredit = await queryRunner.manager.save(credit);
+      console.log('[generateCredit] Credit created', savedCredit.id);
 
-      const savedCredit = await queryRunner.manager
-        .getRepository(CreditEntity)
-        .save(credit);
-
-      console.log('[generateCredit] credit SAVED:', savedCredit);
-
-      const updatePackage = await this.packageRepository.findById(pkg.id);
-      console.log('[generateCredit] updatePackage:', updatePackage);
-
-      if (updatePackage) {
-        updatePackage.totalSold += 1;
-        updatePackage.revenue += payment.amount;
-        await this.packageRepository.save(updatePackage);
-        console.log('[generateCredit] package UPDATED');
-      }
-
-      const activity = queryRunner.manager
-        .getRepository(CreditActivityEntity)
-        .create({
-          activity_type: 'purchase',
-          credit_change: pkg.credit,
-          credit: { id: savedCredit.id },
-          user: { id: payment.user_id },
-          payment: { id: payment.id },
-          package: { id: pkg.id },
-        });
-
-      console.log('[generateCredit] activity BEFORE SAVE:', activity);
-
+      // ✅ UPDATE PACKAGE (ATOMIC)
       await queryRunner.manager
-        .getRepository(CreditActivityEntity)
-        .save(activity);
+        .createQueryBuilder()
+        .update(PackageEntity)
+        .set({
+          totalSold: () => 'total_sold + 1',
+          revenue: () => `revenue + ${payment.amount}`,
+        })
+        .where('id = :id', { id: pkg.id })
+        .execute();
 
-      console.log('[generateCredit] activity SAVED');
+      console.log('[generateCredit] Package updated');
 
-      const invoice = queryRunner.manager.getRepository(InvoiceEntity).create({
+      // ✅ CREDIT ACTIVITY
+      const activity = queryRunner.manager.create(CreditActivityEntity, {
+        activity_type: 'purchase',
+        credit_change: pkg.credit,
+        credit: { id: savedCredit.id },
+        user: { id: payment.user_id },
+        payment: { id: payment.id },
+        package: { id: pkg.id },
+      });
+
+      await queryRunner.manager.save(activity);
+      console.log('[generateCredit] Credit activity created');
+
+      // ✅ INVOICE
+      const invoice = queryRunner.manager.create(InvoiceEntity, {
         invoiceNumber: `INV-${Date.now()}`,
         paymentID: payment.id,
         currency: 'IDR',
@@ -304,25 +301,18 @@ export class PaymentService {
         totalPriceProduct: payment.amount,
       });
 
-      console.log('[generateCredit] invoice BEFORE SAVE:', invoice);
-
-      const savedInvoice = await queryRunner.manager
-        .getRepository(InvoiceEntity)
-        .save(invoice);
-
-      console.log('[generateCredit] invoice SAVED:', savedInvoice);
+      const savedInvoice = await queryRunner.manager.save(invoice);
+      console.log('[generateCredit] Invoice created', savedInvoice.id);
 
       await queryRunner.commitTransaction();
-      console.log('[generateCredit] TRANSACTION COMMIT');
+      console.log('[generateCredit] COMMIT SUCCESS');
 
-      console.log('================ GENERATE CREDIT END ================');
       return savedInvoice.id;
-    } catch (e) {
-      console.error('[generateCredit] ERROR OCCURRED:', e);
-      console.error('[generateCredit] ROLLBACK TRANSACTION');
-
+    } catch (error) {
+      console.error('[generateCredit] ERROR OCCURRED:', error.message);
       await queryRunner.rollbackTransaction();
-      throw e;
+      console.error('[generateCredit] ROLLBACK TRANSACTION');
+      throw error;
     } finally {
       await queryRunner.release();
       console.log('[generateCredit] queryRunner RELEASED');
