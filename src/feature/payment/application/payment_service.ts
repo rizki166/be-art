@@ -140,8 +140,8 @@ export class PaymentService {
 
       email: dto.email,
       phoneNumber: dto.phone_number,
-      callbackUrl: 'https://api.mirapirates.co.id/api/payment/callback',
-      returnUrl: 'https://dev.mirapilates.co.id/payment/success',
+      callbackUrl: this.configService.get<string>('APP_URL'),
+      returnUrl: this.configService.get<string>('PAYMENT_RETURN_URL'),
     };
 
     const res = await axios.post(
