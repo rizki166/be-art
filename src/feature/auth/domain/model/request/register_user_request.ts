@@ -1,4 +1,10 @@
-import { IsString, MinLength, IsOptional, IsEnum } from 'class-validator';
+import {
+  IsString,
+  MinLength,
+  IsOptional,
+  IsEnum,
+  IsBoolean,
+} from 'class-validator';
 import { UserRole } from '../enum/user_role';
 
 export class RegisterUserRequest {
@@ -17,6 +23,9 @@ export class RegisterUserRequest {
   @MinLength(6)
   password: string;
 
+  @IsBoolean()
+  isActive: boolean;
+  
   @IsOptional()
   @IsEnum(UserRole)
   role?: UserRole;

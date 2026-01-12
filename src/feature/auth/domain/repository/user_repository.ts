@@ -14,4 +14,6 @@ export interface UserRepository {
   save(data: UserEntity): Promise<UserEntity>;
   findAllUsersWithCreditsAndPayments(): Promise<UserEntity[]>;
   findUserByIdWithCreditsAndPayments(id: number): Promise<UserEntity | null>;
+  findUserByIdWithSummary(userId: number): Promise<UserEntity | null>;
+  findByResetToken(token: string): Promise<UserEntity | null>;
 }

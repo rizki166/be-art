@@ -99,4 +99,61 @@ export class UserRepositoryImpl implements UserRepository {
   async save(data: UserEntity): Promise<UserEntity> {
     return this.repo.save(data);
   }
+  async findUserByIdWithSummary(userId: number) {
+    return this.baseRepo
+      .createQueryBuilder('user')
+
+      .select(['user.id', 'user.name', 'user.email', 'user.role'])
+
+      .leftJoin('user.payments', 'payment', 'payment.status = :paymentStatus', {
+        paymentStatus: 'success',
+      })
+      .addSelect([
+        'payment.id',
+        'payment.transaction_id',
+        'payment.amount',
+        'payment.payment_method',
+        'payment.status',
+        'payment.created_at',
+      ])
+
+      .leftJoin('payment.package', 'package')
+      .addSelect([
+        'package.id',
+        'package.name',
+        'package.credit',
+        'package.validity',
+        'package.final_price',
+      ])
+
+      .leftJoin('user.bookings', 'booking', 'booking.status = :bookingStatus', {
+        bookingStatus: 'Confirmed',
+      })
+      .addSelect([
+        'booking.id',
+        'booking.status',
+        'booking.credit_used',
+        'booking.created_at',
+      ])
+
+      .leftJoin('booking.class', 'class', 'class.status = :classStatus', {
+        classStatus: 'COMPLETED',
+      })
+      .addSelect([
+        'class.id',
+        'class.name_class',
+        'class.type_class',
+        'class.date',
+        'class.credit_required',
+      ])
+
+      .where('user.id = :userId', { userId })
+      .getOne();
+  }
+
+  async findByResetToken(token: string): Promise<UserEntity | null> {
+    return this.repo.findOne({
+      where: { reset_password_token: token },
+    });
+  }
 }

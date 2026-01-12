@@ -19,6 +19,7 @@ import { CreditModule } from 'src/feature/credits/presentation/module/credits_mo
 import { BookingModule } from 'src/feature/booking/presentation/module/booking_module';
 import { InvoiceModule } from 'src/feature/invoice/presentation/module/invoice_module';
 // import { UploadModule } from './multer_module';
+import { ConfigModule } from '@nestjs/config';
 
 @Module({
   imports: [
@@ -33,6 +34,7 @@ import { InvoiceModule } from 'src/feature/invoice/presentation/module/invoice_m
     BookingModule,
     InvoiceModule,
     // UploadModule
+    ConfigModule.forRoot({ isGlobal: true }),
     ScheduleModule.forRoot(),
   ],
   providers: [

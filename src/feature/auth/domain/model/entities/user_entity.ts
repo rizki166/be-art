@@ -43,6 +43,12 @@ export class UserEntity extends DefaultEntity {
   @OneToMany(() => PaymentEntity, (payment) => payment.user)
   payments: PaymentEntity[];
 
+  @Column({ nullable: true })
+  reset_password_token?: string;
+
+  @Column({ nullable: true, type: 'timestamp' })
+  reset_password_expired_at?: Date;
+
   constructor(partial?: Partial<UserEntity>) {
     super();
     Object.assign(this, partial);

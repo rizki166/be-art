@@ -11,6 +11,7 @@ import { AuthGuard } from '../guard/auth_guard';
 import { AdminGuard } from '../guard/admin_guard';
 import { RegisterUserRequest } from '../../domain/model/request/register_user_request';
 import { UserRole } from '../../domain/model/enum/user_role';
+import { RequestResetPasswordDto, ResetPasswordDto } from '../../domain/model/request/reset_password_request';
 // import { UserRole } from '../domain/model/user_role'; // Pastikan import enum UserRole jika diperlukan
 // import { RegisterUserRequest } from '../domain/model/request/register_user_request'; // Pastikan tipe ini sudah sesuai
 
@@ -45,7 +46,6 @@ export class AuthController {
     return result;
   }
 
-  
   @UseGuards(AuthGuard, AdminGuard)
   @HttpCode(HttpStatus.OK)
   @Post('register-via-admin')
@@ -60,7 +60,14 @@ export class AuthController {
     });
     return result;
   }
- 
 
-  
+  @Post('request-reset-password')
+  requestReset(@Body() dto: RequestResetPasswordDto) {
+    return this.authService.requestResetPassword(dto.email);
+  }
+
+  @Post('reset-password')
+  resetPassword(@Body() dto: ResetPasswordDto) {
+    return this.authService.resetPassword(dto.token, dto.newPassword);
+  }
 }
