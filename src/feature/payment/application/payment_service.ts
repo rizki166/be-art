@@ -26,18 +26,11 @@ import axios from 'axios';
 import { InvoiceEntity } from 'src/feature/invoice/domain/model/entities/invoice_entity';
 import { UserRepository } from 'src/feature/auth/domain/repository/user_repository';
 import { ConfigService } from '@nestjs/config';
-
 @Injectable()
 export class PaymentService {
-  // private readonly PAYMENT_REPO_ID = '89e07945-5988-4341-ad83-0b63cbc02ae7';
-  // private readonly PAYMENT_TOKEN =
-  //   'aBkn503LALzK7pBvLAdEImW8NEAzwfi589RdPjWfjhnLJirzAmb137Qf9Jde';
-  // private readonly BASE_URL = 'https://be-payment.lugu.id/api/order/create';
-
   constructor(
     private readonly dataSource: DataSource,
     private readonly configService: ConfigService,
-
     @Inject(PAYMENT_REPOSITORY)
     private readonly paymentRepository: PaymentRepository,
 
@@ -104,7 +97,6 @@ export class PaymentService {
 
   async createPaymentDuitku(userId: number, dto: any) {
     const user = await this.userRepository.findById(userId);
-
     if (!user) throw new NotFoundException('User not found');
 
     const pkg = await this.packageRepository.findById(dto.package_id);
@@ -123,12 +115,13 @@ export class PaymentService {
     });
 
     const savedPayment = await this.paymentRepository.save(payment);
+
     const payload = {
       paymentRepositoryId: this.configService.get<string>('PAYMENT_REPO_ID'),
       merchantCode: this.configService.get<string>('PAYMENT_REPO_ID'),
-      paymentAmount: payment.amount,
+      paymentAmount: savedPayment.amount,
       paymentMethod: dto.payment_method,
-      merchantOrderId: payment.id.toString(),
+      merchantOrderId: `MPODD-${savedPayment.id}`,
       productDetails: pkg.name,
       expiryPeriod: 100,
       mode:
@@ -137,11 +130,10 @@ export class PaymentService {
           : 'sandbox',
       firstName: user.name || 'Customer',
       lastName: '',
-
       email: dto.email,
       phoneNumber: dto.phone_number,
       callbackUrl: this.configService.get<string>('APP_URL'),
-      returnUrl: this.configService.get<string>('PAYMENT_RETURN_URL'),
+      returnUrl: this.configService.get<string>('RETURN_URL'),
     };
 
     const res = await axios.post(
@@ -159,6 +151,9 @@ export class PaymentService {
     if (!result) throw new Error('Invalid Duitku response');
 
     savedPayment.va_number = result.vaNumber || null;
+    savedPayment.payment_url = result.paymentUrl || null;
+    savedPayment.qr_string = result.qrString || null;
+
     await this.paymentRepository.save(savedPayment);
 
     return {
@@ -173,24 +168,30 @@ export class PaymentService {
   }
 
   async callback(payload: any) {
-    const merchantOrderId = payload.merchantOrderId;
-    const resultCode = payload.resultCode;
+    const rawOrderId = payload.merchantOrderId;
 
-    const payment = await this.paymentRepository.findById(
-      Number(merchantOrderId.replace('MPODD-', '')),
-    );
+    if (!rawOrderId) {
+      return { status: false };
+    }
 
-    if (!payment) throw new NotFoundException('Payment not found');
+    const paymentId = Number(String(rawOrderId).replace('MPODD-', ''));
+
+    const payment = await this.paymentRepository.findById(paymentId);
+
+    if (!payment) {
+      return { status: false, message: 'Payment not found' };
+    }
 
     if (payment.status === 'success') {
       return { status: true, message: 'Already processed' };
     }
 
-    if (resultCode === '00') {
+    if (payload.resultCode === '00') {
       payment.status = 'success';
       await this.paymentRepository.save(payment);
 
       const pkg = await this.packageRepository.findById(payment.package_id);
+
       if (!pkg) throw new NotFoundException('Package not found');
 
       await this.generateCredit(payment, pkg);
@@ -211,10 +212,22 @@ export class PaymentService {
     await queryRunner.startTransaction();
 
     try {
+      // 🔒 LOCK PACKAGE ROW
+      const lockedPackage = await queryRunner.manager
+        .createQueryBuilder(PackageEntity, 'p')
+        .setLock('pessimistic_write')
+        .where('p.id = :id', { id: pkg.id })
+        .getOne();
+
+      if (!lockedPackage) {
+        throw new Error('Package not found (locked)');
+      }
+
+      // ✅ CREATE CREDIT
       const expiredDate = new Date();
       expiredDate.setDate(expiredDate.getDate() + (pkg.validity || 30));
 
-      const credit = queryRunner.manager.getRepository(CreditEntity).create({
+      const credit = queryRunner.manager.create(CreditEntity, {
         user_id: payment.user_id,
         package_id: pkg.id,
         remaining_credit: pkg.credit,
@@ -223,34 +236,30 @@ export class PaymentService {
         payment_id: payment.id,
       });
 
-      const savedCredit = await queryRunner.manager
-        .getRepository(CreditEntity)
-        .save(credit);
-
-      const updatePackage = await this.packageRepository.findById(pkg.id);
-      if (updatePackage) {
-        updatePackage.totalSold += 1;
-        updatePackage.revenue += payment.amount;
-        await this.packageRepository.save(updatePackage);
-      }
-      const activity = queryRunner.manager
-        .getRepository(CreditActivityEntity)
-        .create({
-          activity_type: 'purchase',
-          credit_change: pkg.credit,
-          credit: { id: savedCredit.id },
-          user: { id: payment.user_id },
-          payment: { id: payment.id },
-          package: { id: pkg.id },
-        });
+      const savedCredit = await queryRunner.manager.save(credit);
 
       await queryRunner.manager
-        .getRepository(CreditActivityEntity)
-        .save(activity);
+        .createQueryBuilder()
+        .update(PackageEntity)
+        .set({
+          totalSold: () => 'total_sold + 1',
+          revenue: () => `revenue + ${payment.amount}`,
+        })
+        .where('id = :id', { id: pkg.id })
+        .execute();
 
-      const invoice = queryRunner.manager.getRepository(InvoiceEntity).create({
-        invoiceNumber: `INV-${Date.now()}`,
+      const activity = queryRunner.manager.create(CreditActivityEntity, {
+        activity_type: 'purchase',
+        credit_change: pkg.credit,
+        credit: { id: savedCredit.id },
+        user: { id: payment.user_id },
         payment: { id: payment.id },
+        package: { id: pkg.id },
+      });
+
+      await queryRunner.manager.save(activity);
+      const invoice = queryRunner.manager.create(InvoiceEntity, {
+        invoiceNumber: `INV-${Date.now()}`,
         paymentID: payment.id,
         currency: 'IDR',
         subTotal: payment.amount,
@@ -258,7 +267,7 @@ export class PaymentService {
         total: payment.amount,
         status: 'paid',
         productName: pkg.name,
-        nameUser: payment.user?.name ?? 'Customer',
+        nameUser: 'Customer',
         emailUser: payment.email,
         phoneNumberUser: payment.phone_number,
         quantityProduct: 1,
@@ -266,15 +275,14 @@ export class PaymentService {
         totalPriceProduct: payment.amount,
       });
 
-      const savedInvoice = await queryRunner.manager
-        .getRepository(InvoiceEntity)
-        .save(invoice);
+      const savedInvoice = await queryRunner.manager.save(invoice);
 
       await queryRunner.commitTransaction();
+
       return savedInvoice.id;
-    } catch (e) {
+    } catch (error) {
       await queryRunner.rollbackTransaction();
-      throw e;
+      throw error;
     } finally {
       await queryRunner.release();
     }
