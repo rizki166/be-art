@@ -8,7 +8,6 @@ import {
 import { UserRole } from '../enum/user_role';
 
 export class RegisterUserRequest {
-  // @IsString()
   @MinLength(2)
   name: string;
 
@@ -23,9 +22,10 @@ export class RegisterUserRequest {
   @MinLength(6)
   password: string;
 
+  @IsOptional() 
   @IsBoolean()
-  isActive: boolean;
-  
+  isActive?: boolean; 
+
   @IsOptional()
   @IsEnum(UserRole)
   role?: UserRole;
