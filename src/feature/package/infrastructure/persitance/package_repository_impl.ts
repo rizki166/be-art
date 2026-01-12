@@ -58,13 +58,13 @@ export class PackageRepositoryImpl implements PackageRepository {
         status: 'success',
       },
       relations: ['package'],
-      order: { created_at: 'DESC' },
+      order: { created_at: 'DESC' }, 
     });
 
-    if (!payments.length) return [];
+    if (!payments.length) return []; 
 
-    const now = new Date();
-    const packageMap = new Map<number, MemberPackageResponse>();
+    const now = new Date(); 
+    const packageMap = new Map<number, MemberPackageResponse>(); // Map untuk menyimpan paket yang sudah diproses
 
     for (const payment of payments) {
       const credits = await this.creditRepo.find({
@@ -72,7 +72,7 @@ export class PackageRepositoryImpl implements PackageRepository {
           user_id: userId,
           package: { id: payment.package_id },
         },
-        order: { expired_at: 'DESC' },
+        order: { expired_at: 'DESC' }, 
       });
 
       if (!credits.length) continue;
@@ -82,6 +82,7 @@ export class PackageRepositoryImpl implements PackageRepository {
         (sum, c) => sum + c.remaining_credit,
         0,
       );
+
       const latestExpired = credits[0].expired_at;
 
       if (!packageMap.has(payment.package.id)) {
@@ -98,7 +99,7 @@ export class PackageRepositoryImpl implements PackageRepository {
           final_price: payment.package.final_price,
           expired_at: latestExpired,
           status:
-            latestExpired > now && remainingCredit > 0 ? 'ACTIVE' : 'EXPIRED',
+            latestExpired > now && remainingCredit > 0 ? 'ACTIVE' : 'EXPIRED', // Tentukan status berdasarkan expired_at dan remaining_credit
         });
       } else {
         const existing = packageMap.get(payment.package.id)!;
@@ -106,7 +107,7 @@ export class PackageRepositoryImpl implements PackageRepository {
         existing.remaining_credit = remainingCredit;
         existing.expired_at = latestExpired;
         existing.status =
-          latestExpired > now && remainingCredit > 0 ? 'ACTIVE' : 'EXPIRED';
+          latestExpired > now && remainingCredit > 0 ? 'ACTIVE' : 'EXPIRED'; // Perbarui status jika perlu
       }
     }
 
