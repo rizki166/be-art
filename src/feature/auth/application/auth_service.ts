@@ -97,7 +97,10 @@ export class AuthService {
     const existsEmail = await this.usersService.findByEmail(data.email);
     if (existsEmail) throw new ConflictException('Email already exists');
 
-    const user = await this.usersService.create(data);
+    const user = await this.usersService.create({
+      ...data,
+      isActive: false, 
+    });
 
     if (!user) {
       throw new BadGatewayException('Error Creating User');
@@ -125,6 +128,7 @@ export class AuthService {
       phone: data.phone,
       name: data.name,
       role: data.role ?? UserRole.USER,
+      isActive: data.isActive,
     });
 
     if (!user) {
@@ -137,5 +141,54 @@ export class AuthService {
       }),
       user: user,
     };
+  }
+  async requestResetPassword(email: string) {
+    const user = await this.usersService.findByEmail(email);
+
+    if (!user) {
+      return { message: 'If email exists, reset link sent' };
+    }
+
+    const token = await this.jwtService.signAsync(
+      { id: user.id },
+      {
+        secret: process.env.JWT_SECRET,
+        expiresIn: '15m',
+      },
+    );
+
+    const expiredAt = new Date(Date.now() + 15 * 60 * 1000);
+
+    await this.usersService.saveResetToken(user.id, token, expiredAt);
+
+    return { message: 'If email exists, reset link sent' };
+  }
+
+  async resetPassword(token: string, newPassword: string) {
+    try {
+      await this.jwtService.verifyAsync(token, {
+        secret: process.env.JWT_SECRET,
+      });
+    } catch {
+      throw new BadRequestException('Invalid or expired token');
+    }
+
+    const user = await this.usersService.findByResetToken(token);
+    if (!user) throw new NotFoundException('Invalid token');
+
+    if (
+      !user.reset_password_expired_at ||
+      user.reset_password_expired_at < new Date()
+    ) {
+      throw new BadRequestException('Token expired');
+    }
+
+    user.password = await EncryptExt.hashPassword(newPassword);
+    user.reset_password_token = undefined;
+    user.reset_password_expired_at = undefined;
+
+    await this.usersService.save(user);
+
+    return { message: 'Password reset successfully' };
   }
 }

@@ -14,7 +14,8 @@ export class UserResponse {
   createdAt?: Date;
   updatedAt?: Date;
   deletedAt?: Date;
-
+  reset_password_token?: string;
+  reset_password_expired_at?: Date;
   totalCredit?: number;
   remainingCredit?: number;
   totalSpent?: number;
@@ -30,6 +31,8 @@ export class UserResponse {
     createdAt?: Date,
     updatedAt?: Date,
     deletedAt?: Date,
+    reset_password_token?: string,
+    reset_password_expired_at?: Date,
     totalCredit?: number,
     remainingCredit?: number,
     totalSpent?: number,
@@ -47,6 +50,8 @@ export class UserResponse {
     this.createdAt = createdAt;
     this.updatedAt = updatedAt;
     this.deletedAt = deletedAt;
+    this.reset_password_token = reset_password_token;
+    this.reset_password_expired_at = reset_password_expired_at;
 
     this.totalCredit = totalCredit;
     this.remainingCredit = remainingCredit;
@@ -62,6 +67,7 @@ export class UserResponse {
       user.email,
       user.isActive,
       user.last_activity,
+
       user.role as UserRole,
       user.phone,
       user.createdAt,
@@ -86,6 +92,8 @@ export class UserResponse {
       createdAt: this.createdAt ?? null,
       updatedAt: this.updatedAt ?? null,
       deletedAt: this.deletedAt ?? null,
+      reset_password_token: this.reset_password_token ?? null,
+      reset_password_expired_at: this.reset_password_expired_at ?? null,
       totalCredit: this.totalCredit ?? 0,
       remainingCredit: this.remainingCredit ?? 0,
       totalSpent: this.totalSpent ?? 0,

@@ -3,6 +3,7 @@ import { Response } from 'express';
 import { UserService } from '../../application/user_service';
 import ExcelJS from 'exceljs';
 import { AuthGuard } from '../guard/auth_guard';
+import { AdminGuard } from '../guard/admin_guard';
 
 // @UseGuards(AuthGuard)
 @Controller('api/user')
@@ -96,5 +97,11 @@ export class UserController {
   @Get(':id')
   async findById(@Param('id') id: string) {
     return await this.userService.findById(parseInt(id, 10));
+  }
+
+  @UseGuards(AuthGuard,AdminGuard)
+  @Get('summary/:id')
+  async adminFindById(@Param('id') id: string) {
+    return await this.userService.findByIdWithSummary(parseInt(id, 10));
   }
 }

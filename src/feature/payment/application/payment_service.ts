@@ -19,21 +19,24 @@ import {
   CreditActivityRepository,
 } from 'src/feature/credits/domain/repository/credit_activity_repository';
 import { CreditActivityEntity } from 'src/feature/credits/domain/model/entities/credits_activity';
-import { DataSource } from 'typeorm';
+import { DataSource, In } from 'typeorm';
 import { CreditEntity } from 'src/feature/credits/domain/model/entities/credits_entity';
 import { PackageEntity } from 'src/feature/package/domain/model/entities/package_entity';
 import axios from 'axios';
 import { InvoiceEntity } from 'src/feature/invoice/domain/model/entities/invoice_entity';
+import { UserRepository } from 'src/feature/auth/domain/repository/user_repository';
+import { ConfigService } from '@nestjs/config';
 
 @Injectable()
 export class PaymentService {
-  private readonly PAYMENT_REPO_ID = '89e07945-5988-4341-ad83-0b63cbc02ae7';
-  private readonly PAYMENT_TOKEN =
-    'aBkn503LALzK7pBvLAdEImW8NEAzwfi589RdPjWfjhnLJirzAmb137Qf9Jde';
-  private readonly BASE_URL = 'https://be-payment.lugu.id/api/order/create';
+  // private readonly PAYMENT_REPO_ID = '89e07945-5988-4341-ad83-0b63cbc02ae7';
+  // private readonly PAYMENT_TOKEN =
+  //   'aBkn503LALzK7pBvLAdEImW8NEAzwfi589RdPjWfjhnLJirzAmb137Qf9Jde';
+  // private readonly BASE_URL = 'https://be-payment.lugu.id/api/order/create';
 
   constructor(
     private readonly dataSource: DataSource,
+    private readonly configService: ConfigService,
 
     @Inject(PAYMENT_REPOSITORY)
     private readonly paymentRepository: PaymentRepository,
@@ -43,6 +46,9 @@ export class PaymentService {
 
     @Inject(PACKAGE_REPOSITORY)
     private readonly packageRepository: PackageRepository,
+
+    @Inject('USER_REPOSITORY')
+    private readonly userRepository: UserRepository,
 
     @Inject(CREDIT_ACTIVITY_REPOSITORY)
     private readonly creditActivityRepository: CreditActivityRepository,
@@ -97,12 +103,17 @@ export class PaymentService {
   }
 
   async createPaymentDuitku(userId: number, dto: any) {
+    const user = await this.userRepository.findById(userId);
+
+    if (!user) throw new NotFoundException('User not found');
+
     const pkg = await this.packageRepository.findById(dto.package_id);
     if (!pkg) throw new NotFoundException('Package not found');
 
     const payment = this.paymentRepository.create({
       transaction_id: `TRX-${Date.now()}`,
       user_id: userId,
+      name_in_card: user.name || 'Customer',
       package_id: pkg.id,
       amount: pkg.final_price,
       payment_method: dto.payment_method,
@@ -113,28 +124,36 @@ export class PaymentService {
 
     const savedPayment = await this.paymentRepository.save(payment);
     const payload = {
-      paymentRepositoryId: this.PAYMENT_REPO_ID,
-      merchantCode: this.PAYMENT_REPO_ID,
+      paymentRepositoryId: this.configService.get<string>('PAYMENT_REPO_ID'),
+      merchantCode: this.configService.get<string>('PAYMENT_REPO_ID'),
       paymentAmount: payment.amount,
       paymentMethod: dto.payment_method,
       merchantOrderId: payment.id.toString(),
       productDetails: pkg.name,
       expiryPeriod: 100,
-      mode: 'sandbox',
-      firstName: 'Customer',
-      lastName: 'User',
+      mode:
+        this.configService.get<string>('ENV') === 'production'
+          ? 'production'
+          : 'sandbox',
+      firstName: user.name || 'Customer',
+      lastName: '',
 
       email: dto.email,
       phoneNumber: dto.phone_number,
-      callbackUrl: 'https://api.mirapirates.co.id/api/payment/callback',
-      returnUrl: 'https://dev.mirapilates.co.id/payment/success',
+      callbackUrl: this.configService.get<string>('APP_URL'),
+      returnUrl: this.configService.get<string>('PAYMENT_RETURN_URL'),
     };
-    const res = await axios.post(this.BASE_URL, payload, {
-      headers: {
-        Token: this.PAYMENT_TOKEN,
-        'Content-Type': 'application/json',
+
+    const res = await axios.post(
+      `${this.configService.get<string>('PAYMENT_BASE_URL')}/api/order/create`,
+      payload,
+      {
+        headers: {
+          Token: this.configService.get<string>('PAYMENT_TOKEN'),
+          'Content-Type': 'application/json',
+        },
       },
-    });
+    );
 
     const result = res.data?.data?.result;
     if (!result) throw new Error('Invalid Duitku response');
@@ -208,6 +227,12 @@ export class PaymentService {
         .getRepository(CreditEntity)
         .save(credit);
 
+      const updatePackage = await this.packageRepository.findById(pkg.id);
+      if (updatePackage) {
+        updatePackage.totalSold += 1;
+        updatePackage.revenue += payment.amount;
+        await this.packageRepository.save(updatePackage);
+      }
       const activity = queryRunner.manager
         .getRepository(CreditActivityEntity)
         .create({
@@ -233,7 +258,7 @@ export class PaymentService {
         total: payment.amount,
         status: 'paid',
         productName: pkg.name,
-        nameUser: payment.name_in_card ?? 'Customer',
+        nameUser: payment.user?.name ?? 'Customer',
         emailUser: payment.email,
         phoneNumberUser: payment.phone_number,
         quantityProduct: 1,

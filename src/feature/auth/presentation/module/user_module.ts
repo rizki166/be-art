@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { forwardRef, Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { UserService } from '../../application/user_service';
 import { UserEntity } from '../../domain/model/entities/user_entity';
@@ -12,7 +12,7 @@ import { CreditModule } from 'src/feature/credits/presentation/module/credits_mo
 @Module({
   imports: [
     TypeOrmModule.forFeature([UserEntity]),
-    PaymentModule,
+    forwardRef(() => PaymentModule), 
     CreditModule,
   ],
 

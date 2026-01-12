@@ -21,8 +21,13 @@ export class PaymentRepositoryImpl implements PaymentRepository {
   }
 
   findById(id: number): Promise<PaymentEntity | null> {
-    return this.repo.findOne({ where: { id } });
-  }
+  return this.repo.findOne({
+    where: { id },
+    relations: ['package', 'user'], 
+    
+  });
+}
+
 
   findByName(name: string): Promise<PaymentEntity | null> {
     return this.repo.findOne({ where: { transaction_id: name } });
