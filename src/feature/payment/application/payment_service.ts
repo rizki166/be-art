@@ -25,17 +25,12 @@ import { PackageEntity } from 'src/feature/package/domain/model/entities/package
 import axios from 'axios';
 import { InvoiceEntity } from 'src/feature/invoice/domain/model/entities/invoice_entity';
 import { UserRepository } from 'src/feature/auth/domain/repository/user_repository';
-
+import { ConfigService } from '@nestjs/config';
 @Injectable()
 export class PaymentService {
-  private readonly PAYMENT_REPO_ID = '89e07945-5988-4341-ad83-0b63cbc02ae7';
-  private readonly PAYMENT_TOKEN =
-    'aBkn503LALzK7pBvLAdEImW8NEAzwfi589RdPjWfjhnLJirzAmb137Qf9Jde';
-  private readonly BASE_URL = 'https://be-payment.lugu.id/api/order/create';
-
   constructor(
     private readonly dataSource: DataSource,
-
+    private readonly configService: ConfigService,
     @Inject(PAYMENT_REPOSITORY)
     private readonly paymentRepository: PaymentRepository,
 
@@ -122,28 +117,35 @@ export class PaymentService {
     const savedPayment = await this.paymentRepository.save(payment);
 
     const payload = {
-      paymentRepositoryId: this.PAYMENT_REPO_ID,
-      merchantCode: this.PAYMENT_REPO_ID,
+      paymentRepositoryId: this.configService.get<string>('PAYMENT_REPO_ID'),
+      merchantCode: this.configService.get<string>('PAYMENT_REPO_ID'),
       paymentAmount: savedPayment.amount,
       paymentMethod: dto.payment_method,
       merchantOrderId: `MPODD-${savedPayment.id}`,
       productDetails: pkg.name,
       expiryPeriod: 100,
-      mode: 'sandbox',
+      mode:
+        this.configService.get<string>('ENV') === 'production'
+          ? 'production'
+          : 'sandbox',
       firstName: user.name || 'Customer',
       lastName: '',
       email: dto.email,
       phoneNumber: dto.phone_number,
-      callbackUrl: 'https://dev.mirapilates.co.id/api/payment/callback',
-      returnUrl: 'https://dev.mirapilates.co.id/payment/success',
+      callbackUrl: this.configService.get<string>('APP_URL'),
+      returnUrl: this.configService.get<string>('RETURN_URL'),
     };
 
-    const res = await axios.post(this.BASE_URL, payload, {
-      headers: {
-        Token: this.PAYMENT_TOKEN,
-        'Content-Type': 'application/json',
+    const res = await axios.post(
+      `${this.configService.get<string>('PAYMENT_BASE_URL')}/api/order/create`,
+      payload,
+      {
+        headers: {
+          Token: this.configService.get<string>('PAYMENT_TOKEN'),
+          'Content-Type': 'application/json',
+        },
       },
-    });
+    );
 
     const result = res.data?.data?.result;
     if (!result) throw new Error('Invalid Duitku response');
@@ -166,56 +168,38 @@ export class PaymentService {
   }
 
   async callback(payload: any) {
-    console.log('================ CALLBACK START ================');
-    console.log('[CALLBACK] payload:', payload);
-
     const rawOrderId = payload.merchantOrderId;
-    console.log('[CALLBACK] rawOrderId:', rawOrderId);
 
     if (!rawOrderId) {
-      console.error('[CALLBACK] merchantOrderId missing');
       return { status: false };
     }
 
     const paymentId = Number(String(rawOrderId).replace('MPODD-', ''));
-    console.log('[CALLBACK] paymentId:', paymentId);
 
     const payment = await this.paymentRepository.findById(paymentId);
-    console.log('[CALLBACK] payment:', payment);
 
     if (!payment) {
-      console.error('[CALLBACK] Payment not found:', paymentId);
       return { status: false, message: 'Payment not found' };
     }
 
     if (payment.status === 'success') {
-      console.log('[CALLBACK] already success');
       return { status: true, message: 'Already processed' };
     }
 
     if (payload.resultCode === '00') {
-      console.log('[CALLBACK] RESULT SUCCESS');
-
       payment.status = 'success';
       await this.paymentRepository.save(payment);
-      console.log('[CALLBACK] payment status updated');
 
       const pkg = await this.packageRepository.findById(payment.package_id);
-      console.log('[CALLBACK] package:', pkg);
 
       if (!pkg) throw new NotFoundException('Package not found');
 
-      console.log('[CALLBACK] CALL generateCredit');
       await this.generateCredit(payment, pkg);
-      console.log('[CALLBACK] generateCredit FINISHED');
     } else {
-      console.log('[CALLBACK] RESULT FAILED');
-
       payment.status = 'failed';
       await this.paymentRepository.save(payment);
     }
 
-    console.log('================ CALLBACK END ================');
     return { status: true };
   }
 
@@ -223,8 +207,6 @@ export class PaymentService {
     payment: PaymentEntity,
     pkg: PackageEntity,
   ): Promise<number> {
-    console.log('[generateCredit] START', { paymentId: payment.id });
-
     const queryRunner = this.dataSource.createQueryRunner();
     await queryRunner.connect();
     await queryRunner.startTransaction();
@@ -255,9 +237,7 @@ export class PaymentService {
       });
 
       const savedCredit = await queryRunner.manager.save(credit);
-      console.log('[generateCredit] Credit created', savedCredit.id);
 
-      // ✅ UPDATE PACKAGE (ATOMIC)
       await queryRunner.manager
         .createQueryBuilder()
         .update(PackageEntity)
@@ -268,9 +248,6 @@ export class PaymentService {
         .where('id = :id', { id: pkg.id })
         .execute();
 
-      console.log('[generateCredit] Package updated');
-
-      // ✅ CREDIT ACTIVITY
       const activity = queryRunner.manager.create(CreditActivityEntity, {
         activity_type: 'purchase',
         credit_change: pkg.credit,
@@ -281,9 +258,6 @@ export class PaymentService {
       });
 
       await queryRunner.manager.save(activity);
-      console.log('[generateCredit] Credit activity created');
-
-      // ✅ INVOICE
       const invoice = queryRunner.manager.create(InvoiceEntity, {
         invoiceNumber: `INV-${Date.now()}`,
         paymentID: payment.id,
@@ -302,20 +276,15 @@ export class PaymentService {
       });
 
       const savedInvoice = await queryRunner.manager.save(invoice);
-      console.log('[generateCredit] Invoice created', savedInvoice.id);
 
       await queryRunner.commitTransaction();
-      console.log('[generateCredit] COMMIT SUCCESS');
 
       return savedInvoice.id;
     } catch (error) {
-      console.error('[generateCredit] ERROR OCCURRED:', error.message);
       await queryRunner.rollbackTransaction();
-      console.error('[generateCredit] ROLLBACK TRANSACTION');
       throw error;
     } finally {
       await queryRunner.release();
-      console.log('[generateCredit] queryRunner RELEASED');
     }
   }
 
