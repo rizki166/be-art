@@ -6,16 +6,33 @@ import {
 } from '../domain/repository/user_repository';
 import { RegisterUserRequest } from '../domain/model/request/register_user_request';
 import { UserResponse } from '../domain/model/response/user_response';
+import {
+  PAYMENT_REPOSITORY,
+  PaymentRepository,
+} from 'src/feature/payment/domain/repository/payment_repository';
+import {
+  CREDITS_REPOSITORY,
+  CreditsRepository,
+} from 'src/feature/credits/domain/repository/credits_repository';
+// import { USER_VERIFICATION_REPOSITORY, UserVerificationRepository } from '../domain/repository/user_verif_repository';
 
 @Injectable()
 export class UserService {
   constructor(
     @Inject(USER_REPOSITORY)
     private usersRepository: UserRepository,
+
+    @Inject(PAYMENT_REPOSITORY)
+    private readonly paymentRepository: PaymentRepository,
+    @Inject(CREDITS_REPOSITORY)
+    private readonly creditsRepository: CreditsRepository,
   ) {}
 
   findMe(): UserResponse | null {
     return this.usersRepository.findMe();
+  }
+  findByEmail(email: string): Promise<UserEntity | null> {
+    return this.usersRepository.findByEmail(email);
   }
 
   async findAll(): Promise<UserResponse[]> {
@@ -23,15 +40,9 @@ export class UserService {
     return UserResponse.convertListFromEntities(result);
   }
 
-  async findById(id: number): Promise<UserResponse | null> {
-    const result = await this.usersRepository.findById(id);
-    return UserResponse.convertFromEntity(result);
+  findById(id: number): Promise<UserEntity | null> {
+    return this.usersRepository.findById(id);
   }
-  async findByUsername(username: string): Promise<UserResponse | null> {
-    const result = await this.usersRepository.findByUsername(username);
-    return UserResponse.convertFromEntity(result);
-  }
-
   async create(data: RegisterUserRequest): Promise<UserResponse | null> {
     const result = await this.usersRepository.create(data);
     return UserResponse.convertFromEntity(result);
@@ -47,5 +58,109 @@ export class UserService {
 
   async removeById(id: number): Promise<void> {
     return await this.usersRepository.removeById(id);
+  }
+
+  async findAllWithSummary() {
+    const users =
+      await this.usersRepository.findAllUsersWithCreditsAndPayments();
+
+    return users.map((user) => {
+      const response = UserResponse.convertFromEntity(user)!;
+
+      const totalCredit =
+        user.credits?.reduce((sum, c) => sum + c.total_credit, 0) ?? 0;
+
+      const remainingCredit =
+        user.credits?.reduce((sum, c) => sum + c.remaining_credit, 0) ?? 0;
+
+      const totalSpent =
+        user.payments
+          ?.filter((p) => p.status === 'success')
+          .reduce((sum, p) => sum + p.amount, 0) ?? 0;
+
+      response.totalCredit = totalCredit;
+      response.remainingCredit = remainingCredit;
+      response.totalSpent = totalSpent;
+
+      return response;
+    });
+  }
+
+  async findByIdWithSummary(id: number) {
+    const user = await this.usersRepository.findUserByIdWithSummary(id);
+    if (!user) return null;
+    return user;
+  }
+
+  async profile(id: number) {
+    return await this.usersRepository.findById(id);
+  }
+  async getUserSummary(userId: number) {
+    const user = await this.usersRepository.findUserByIdWithSummary(userId);
+    if (!user) return null;
+
+    const totalCredit =
+      user.credits?.reduce((sum, c) => sum + c.total_credit, 0) ?? 0;
+    const remainingCredit =
+      user.credits?.reduce((sum, c) => sum + c.remaining_credit, 0) ?? 0;
+    const totalSpent =
+      user.payments?.reduce((sum, p) => sum + p.amount, 0) ?? 0;
+
+    const classesAttended =
+      user.bookings
+        ?.filter((b) => b.class?.status === 'COMPLETED')
+        .map((b) => ({
+          className: b.class.name_class,
+          type: b.class.type_class,
+          instructor: b.class.instructor,
+          date: b.class.date,
+          status: b.class.status,
+        })) ?? [];
+
+    const totalClasses = classesAttended.length;
+
+    const packagesPurchased =
+      user.payments?.map((p) => ({
+        packageName: p.package?.name,
+        credit: p.package?.credit,
+        validity: p.package?.validity,
+        amount: p.amount,
+        status: p.status,
+        date: p.created_at,
+      })) ?? [];
+
+    return {
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      phone: user.phone,
+      totalCredit,
+      remainingCredit,
+      totalSpent,
+      totalClasses,
+      classesAttended,
+      packagesPurchased,
+    };
+  }
+
+  async saveResetToken(
+    userId: number,
+    token: string,
+    expiredAt: Date,
+  ): Promise<UserEntity | null> {
+    const user = await this.findById(userId);
+    if (!user) return null;
+
+    user.reset_password_token = token;
+    user.reset_password_expired_at = expiredAt;
+
+    return this.usersRepository.save(user);
+  }
+
+  async findByResetToken(token: string): Promise<UserEntity | null> {
+    return this.usersRepository.findByResetToken(token);
+  }
+  async save(user: UserEntity): Promise<UserEntity> {
+    return this.usersRepository.save(user);
   }
 }

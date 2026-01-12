@@ -1,14 +1,17 @@
-import { Entity, Column } from 'typeorm';
+import { Entity, Column, OneToMany } from 'typeorm';
 import { DefaultEntity } from '../../../../../shared/model/default_entity';
 import { UserRole } from '../enum/user_role';
+import { CreditEntity } from '../../../../credits/domain/model/entities/credits_entity';
+import { BookingClassEntity } from '../../../../booking/domain/model/entities/booking_entity';
+import { PaymentEntity } from '../../../../payment/domain/model/entities/payment_entity';
 
 @Entity('users')
 export class UserEntity extends DefaultEntity {
-  @Column()
-  name: string;
+  @Column({ nullable: true })
+  name?: string;
 
-  @Column()
-  username: string;
+  @Column({ nullable: true })
+  email?: string;
 
   @Column()
   password: string;
@@ -20,6 +23,34 @@ export class UserEntity extends DefaultEntity {
   })
   role: string;
 
+  @Column({ nullable: true })
+  image?: string;
+
+  @Column({ nullable: true })
+  phone?: string;
+  @Column({ nullable: true })
+  last_activity?: Date;
+
   @Column({ default: true, name: 'is_active' })
   isActive: boolean;
+
+  @OneToMany(() => CreditEntity, (credit) => credit.user)
+  credits: CreditEntity[];
+
+  @OneToMany(() => BookingClassEntity, (booking) => booking.user)
+  bookings: BookingClassEntity[];
+
+  @OneToMany(() => PaymentEntity, (payment) => payment.user)
+  payments: PaymentEntity[];
+
+  @Column({ nullable: true })
+  reset_password_token?: string;
+
+  @Column({ nullable: true, type: 'timestamp' })
+  reset_password_expired_at?: Date;
+
+  constructor(partial?: Partial<UserEntity>) {
+    super();
+    Object.assign(this, partial);
+  }
 }

@@ -1,5 +1,8 @@
 import {
   BadGatewayException,
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
   UnauthorizedException,
@@ -11,6 +14,7 @@ import { RegisterUserRequest } from '../domain/model/request/register_user_reque
 import { UserEntity } from '../domain/model/entities/user_entity';
 import { UserResponse } from '../domain/model/response/user_response';
 import { jwtConstants } from '../../../shared/constant/variable';
+import { UserRole } from '../domain/model/enum/user_role';
 
 @Injectable()
 export class AuthService {
@@ -20,43 +24,171 @@ export class AuthService {
   ) {}
 
   async login(
-    username: string,
+    email: string,
     password: string,
-  ): Promise<{ access_token: string; user: UserResponse }> {
-    const user = await this.usersService.findByUsername(username);
+  ): Promise<{ access_token: string; user: UserEntity }> {
+    const user = await this.usersService.findByEmail(email);
     if (!user) {
-      throw new NotFoundException("User doesn't exist");
-    }
-    if (!(await EncryptExt.comparePassword(password, user.password ?? ''))) {
-      throw new UnauthorizedException('Invalid credentials');
+      throw new NotFoundException("Email doesn't exist");
     }
 
+    const match = await EncryptExt.comparePassword(
+      password,
+      user.password ?? '',
+    );
+    if (!match) {
+      throw new UnauthorizedException('Invalid password');
+    }
+
+    const payload = {
+      id: user.id,
+      email: user.email,
+      role: user.role,
+    };
+
     return {
-      access_token: await this.jwtService.signAsync(user.toMap, {
-        secret: jwtConstants.secret,
-        // expiresIn: '1h',
+      access_token: await this.jwtService.signAsync(payload, {
+        secret: process.env.JWT_SECRET,
       }),
       user: user,
     };
   }
 
-  async register(
-    data: RegisterUserRequest,
-  ): Promise<{ access_token: string; user: UserResponse }> {
-    const find = await this.usersService.findByUsername(data.username);
-    if (find) {
-      throw new NotFoundException('User Already Exist');
+  async loginAdmin(
+    email: string,
+    password: string,
+  ): Promise<{ access_token: string; user: UserEntity }> {
+    const user = await this.usersService.findByEmail(email);
+
+    if (!user) {
+      throw new NotFoundException("Email doesn't exist");
     }
-    const user = await this.usersService.create(data);
+
+    const match = await EncryptExt.comparePassword(
+      password,
+      user.password ?? '',
+    );
+
+    if (!match) {
+      throw new UnauthorizedException('Invalid password');
+    }
+
+    if (user.role !== 'admin') {
+      throw new ForbiddenException('Access denied. Admin privileges required.');
+    }
+
+    const payload = {
+      id: user.id,
+      email: user.email,
+      role: user.role,
+    };
+
+    return {
+      access_token: await this.jwtService.signAsync(payload, {
+        secret: process.env.JWT_SECRET,
+      }),
+      user,
+    };
+  }
+
+  async register(data: RegisterUserRequest) {
+    if (!data.email) throw new BadRequestException('Email field is required');
+
+    const existsEmail = await this.usersService.findByEmail(data.email);
+    if (existsEmail) throw new ConflictException('Email already exists');
+
+    const user = await this.usersService.create({
+      ...data,
+      isActive: false, 
+    });
+
     if (!user) {
       throw new BadGatewayException('Error Creating User');
     }
+
     return {
       access_token: await this.jwtService.signAsync(user.toMap, {
-        secret: jwtConstants.secret,
-        // expiresIn: '1h',
+        secret: process.env.JWT_SECRET,
       }),
       user: user,
     };
+  }
+
+  async registerViaAdmin(data: RegisterUserRequest) {
+    if (!data.email) {
+      throw new BadRequestException('Email field is required');
+    }
+
+    const existsEmail = await this.usersService.findByEmail(data.email);
+    if (existsEmail) throw new NotFoundException('Email already exists');
+
+    const user = await this.usersService.create({
+      email: data.email,
+      password: data.password,
+      phone: data.phone,
+      name: data.name,
+      role: data.role ?? UserRole.USER,
+      isActive: data.isActive,
+    });
+
+    if (!user) {
+      throw new BadGatewayException('Error Creating User');
+    }
+
+    return {
+      access_token: await this.jwtService.signAsync(user.toMap, {
+        secret: process.env.JWT_SECRET,
+      }),
+      user: user,
+    };
+  }
+  async requestResetPassword(email: string) {
+    const user = await this.usersService.findByEmail(email);
+
+    if (!user) {
+      return { message: 'If email exists, reset link sent' };
+    }
+
+    const token = await this.jwtService.signAsync(
+      { id: user.id },
+      {
+        secret: process.env.JWT_SECRET,
+        expiresIn: '15m',
+      },
+    );
+
+    const expiredAt = new Date(Date.now() + 15 * 60 * 1000);
+
+    await this.usersService.saveResetToken(user.id, token, expiredAt);
+
+    return { message: 'If email exists, reset link sent' };
+  }
+
+  async resetPassword(token: string, newPassword: string) {
+    try {
+      await this.jwtService.verifyAsync(token, {
+        secret: process.env.JWT_SECRET,
+      });
+    } catch {
+      throw new BadRequestException('Invalid or expired token');
+    }
+
+    const user = await this.usersService.findByResetToken(token);
+    if (!user) throw new NotFoundException('Invalid token');
+
+    if (
+      !user.reset_password_expired_at ||
+      user.reset_password_expired_at < new Date()
+    ) {
+      throw new BadRequestException('Token expired');
+    }
+
+    user.password = await EncryptExt.hashPassword(newPassword);
+    user.reset_password_token = undefined;
+    user.reset_password_expired_at = undefined;
+
+    await this.usersService.save(user);
+
+    return { message: 'Password reset successfully' };
   }
 }

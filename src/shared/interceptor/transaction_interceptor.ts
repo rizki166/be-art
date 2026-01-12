@@ -19,7 +19,7 @@ export class TransactionInterceptor implements NestInterceptor {
   ): Promise<Observable<any>> {
     const queryRunner = this.dataSource.createQueryRunner();
     await queryRunner.connect();
-    await queryRunner.startTransaction();
+    // await queryRunner.startTransaction();
 
     return from(
       entityManagerStorage.run(queryRunner.manager, async () => {

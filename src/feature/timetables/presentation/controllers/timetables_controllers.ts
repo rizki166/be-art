@@ -1,0 +1,126 @@
+import {
+  Controller,
+  Post,
+  Body,
+  UseGuards,
+  Req,
+  Get,
+  Param,
+  Delete,
+  Put,
+  HttpException,
+  HttpStatus,
+} from '@nestjs/common';
+import { Request } from 'express';
+// import { AuthGuard } from 'src/feature/auth/presentation/guard/auth_guard';
+import { TimetablesService } from '../../application/timetables_service';
+import { CreateTimetablesRequest } from '../../domain/model/request/timetables_request';
+import { ClassEntity } from '../../domain/model/entities/timetables_entity';
+import { AuthGuard } from 'src/feature/auth/presentation/guard/auth_guard';
+import { AdminGuard } from 'src/feature/auth/presentation/guard/admin_guard';
+
+interface AuthenticatedRequest extends Request {
+  user?: any;
+}
+
+@Controller('api/timetables')
+export class TimeTablesController {
+  constructor(private readonly timetablesService: TimetablesService) {}
+
+  // @UseGuards(AuthGuard)
+  // @Post()
+  // // async createPayment(
+  // //   @Body() dto: CreateTimetablesRequest,
+  // //   @Req() req: AuthenticatedRequest,
+  // // ) {
+  // //   const userId = req.user?.id;
+  // //   const result = await this.timetablesService.createPayment(userId, dto);
+
+  // //   return {
+  // //     status: true,
+  // //     message: 'Payment created successfully',
+  // //     data: result,
+  // //   };
+  // // }
+
+  @UseGuards(AuthGuard)
+  @Get('upcoming')
+  getUpcomingTimetable(@Req() req: AuthenticatedRequest) {
+    const userId = req.user.id;
+    return this.timetablesService.findUpcomingClassUser(userId);
+  }
+  @UseGuards(AuthGuard)
+  @Get('history')
+  getHistoryTimetable(@Req() req: AuthenticatedRequest) {
+    const userId = req.user.id;
+    return this.timetablesService.findHistoryClassUser(userId);
+  }
+
+  @Get('all')
+  getTimetable() {
+    return this.timetablesService.findAll();
+  }
+  @Get(':id')
+  getTimetableById(@Param('id') id: number) {
+    return this.timetablesService.findById(id);
+  }
+  @Delete(':id')
+  async deleteTimetable(@Param('id') id: number) {
+    try {
+      return await this.timetablesService.removeById(id);
+    } catch (error) {
+      if (error.message.includes('Cannot delete or update a parent row')) {
+        throw new HttpException(
+          {
+            status: false,
+            message:
+              'Cannot delete this class because it is associated with bookings.',
+          },
+          HttpStatus.BAD_REQUEST,
+        );
+      }
+      throw new HttpException(
+        {
+          status: false,
+          message: 'Internal server error',
+        },
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      );
+    }
+  }
+
+  @Put(':id')
+  updateTimetable(@Param('id') id: number, @Body() data: any) {
+    return this.timetablesService.update(data, id);
+  }
+
+  @Post('create')
+  async create(@Body() data: CreateTimetablesRequest) {
+    const payload: Partial<ClassEntity> = {
+      name_class: data.name_class,
+      type_class: data.type_class,
+      instructor: data.instructor,
+      duration: data.duration,
+      capacity: data.capacity,
+      credit_required: data.credit_required,
+      date: new Date(data.date),
+
+      status: 'AVAILABLE',
+      remaining_capacity: data.capacity,
+    };
+
+    return this.timetablesService.create(payload);
+  }
+
+  @UseGuards(AuthGuard, AdminGuard)
+  @Put(':id/cancel')
+  async cancelClass(@Param('id') id: number) {
+    return this.timetablesService.cancelClass(id);
+  }
+
+  // @UseGuards(AuthGuard, AdminGuard)
+  @Get('participants/:id')
+  async getClassParticipants(@Param('id') id: number) {
+    return this.timetablesService.getClassParticipants(id);
+  }
+}
