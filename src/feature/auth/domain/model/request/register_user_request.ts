@@ -6,6 +6,7 @@ import {
   IsBoolean,
 } from 'class-validator';
 import { UserRole } from '../enum/user_role';
+import { UserStatus } from '../entities/enum';
 
 export class RegisterUserRequest {
   @MinLength(2)
@@ -18,13 +19,15 @@ export class RegisterUserRequest {
   @MinLength(4)
   email: string;
 
+  @IsOptional()
   @IsString()
   @MinLength(6)
   password: string;
 
-  @IsOptional() 
+  @IsOptional()
   @IsBoolean()
-  isActive?: boolean; 
+  @IsEnum(UserStatus)
+  isActive?: UserStatus;
 
   @IsOptional()
   @IsEnum(UserRole)

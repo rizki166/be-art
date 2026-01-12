@@ -7,14 +7,18 @@ import { BOOKING_CLASS_REPOSITORY } from '../../domain/repository/booking_reposi
 import { BookingClassService } from '../../application/booking_service';
 import { TimetablesModule } from 'src/feature/timetables/presentation/module/timetables_module';
 import { CreditModule } from 'src/feature/credits/presentation/module/credits_module';
+import { BookingRescheduleHistoryEntity } from '../../domain/model/entities/reschedule_history';
 // import { PackageModule } from 'src/feature/package/presentation/module/package_module';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([BookingClassEntity]),
+    TypeOrmModule.forFeature([
+      BookingClassEntity,
+      BookingRescheduleHistoryEntity,
+    ]),
+
     forwardRef(() => TimetablesModule),
     CreditModule,
-    
   ],
   controllers: [BookingClassController],
   providers: [

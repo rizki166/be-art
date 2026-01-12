@@ -54,7 +54,6 @@ export class BookingClassController {
   }
   @UseGuards(AuthGuard, AdminGuard)
   @Get('')
-  @UseGuards(AuthGuard, AdminGuard)
   getBookings(@Req() req) {
     return this.bookingClassService.getBookings();
   }
@@ -67,6 +66,9 @@ export class BookingClassController {
       Number(classId),
     );
   }
+  @UseGuards(AuthGuard)
+  @Get('class/:userId/users')
+ 
 
   @UseGuards(AuthGuard, AdminGuard)
   @Get(':id')

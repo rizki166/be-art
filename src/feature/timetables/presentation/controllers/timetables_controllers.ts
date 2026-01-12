@@ -10,6 +10,7 @@ import {
   Put,
   HttpException,
   HttpStatus,
+  ParseIntPipe,
 } from '@nestjs/common';
 import { Request } from 'express';
 // import { AuthGuard } from 'src/feature/auth/presentation/guard/auth_guard';
@@ -18,6 +19,7 @@ import { CreateTimetablesRequest } from '../../domain/model/request/timetables_r
 import { ClassEntity } from '../../domain/model/entities/timetables_entity';
 import { AuthGuard } from 'src/feature/auth/presentation/guard/auth_guard';
 import { AdminGuard } from 'src/feature/auth/presentation/guard/admin_guard';
+import { RescheduleBookingDto } from '../../domain/model/request/reschedule-booking.dto';
 
 interface AuthenticatedRequest extends Request {
   user?: any;
@@ -118,7 +120,18 @@ export class TimeTablesController {
     return this.timetablesService.cancelClass(id);
   }
 
-  // @UseGuards(AuthGuard, AdminGuard)
+  @Post(':bookingId/reschedule')
+  async rescheduleBooking(
+    @Param('bookingId', ParseIntPipe) bookingId: number,
+    @Body() dto: RescheduleBookingDto,
+  ) {
+    return this.timetablesService.rescheduleBooking(
+      bookingId,
+      dto.new_class_id,
+      dto.reason, 
+    );
+  }
+
   @Get('participants/:id')
   async getClassParticipants(@Param('id') id: number) {
     return this.timetablesService.getClassParticipants(id);

@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { UserEntity } from '../domain/model/entities/user_entity';
 import {
   USER_REPOSITORY,
@@ -14,6 +14,8 @@ import {
   CREDITS_REPOSITORY,
   CreditsRepository,
 } from 'src/feature/credits/domain/repository/credits_repository';
+import { UpdateUserRequest } from '../domain/model/request/update_user_request';
+import path from 'path/win32';
 // import { USER_VERIFICATION_REPOSITORY, UserVerificationRepository } from '../domain/repository/user_verif_repository';
 
 @Injectable()
@@ -28,9 +30,10 @@ export class UserService {
     private readonly creditsRepository: CreditsRepository,
   ) {}
 
-  findMe(): UserResponse | null {
+  async findMe(): Promise<UserResponse | null> {
     return this.usersRepository.findMe();
   }
+
   findByEmail(email: string): Promise<UserEntity | null> {
     return this.usersRepository.findByEmail(email);
   }
@@ -50,9 +53,19 @@ export class UserService {
 
   async update(
     id: number,
-    data: RegisterUserRequest,
+    data: UpdateUserRequest,
+    image?: string | null,
   ): Promise<UserResponse | null> {
-    const result = await this.usersRepository.update(data, id);
+    const user = await this.usersRepository.findById(id);
+    if (!user) return null;
+
+    if (image) {
+      user.image = image;
+    }
+
+    Object.assign(user, data);
+
+    const result = await this.usersRepository.save(user);
     return UserResponse.convertFromEntity(result);
   }
 
@@ -162,5 +175,11 @@ export class UserService {
   }
   async save(user: UserEntity): Promise<UserEntity> {
     return this.usersRepository.save(user);
+  }
+
+  async deleteProfileImage(userId: number) {
+    const user = await this.usersRepository.deleteProfileImage(userId);
+    if (!user) throw new NotFoundException('Failed to delete profile image');
+    return user;
   }
 }
