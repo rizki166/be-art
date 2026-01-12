@@ -6,12 +6,18 @@ import {
   HttpCode,
   HttpStatus,
   UseGuards,
+  Param,
+  BadRequestException,
+  Req,
 } from '@nestjs/common';
 import { AuthGuard } from '../guard/auth_guard';
 import { AdminGuard } from '../guard/admin_guard';
 import { RegisterUserRequest } from '../../domain/model/request/register_user_request';
 import { UserRole } from '../../domain/model/enum/user_role';
-import { RequestResetPasswordDto, ResetPasswordDto } from '../../domain/model/request/reset_password_request';
+import {
+  RequestResetPasswordDto,
+  ResetPasswordDto,
+} from '../../domain/model/request/reset_password_request';
 // import { UserRole } from '../domain/model/user_role'; // Pastikan import enum UserRole jika diperlukan
 // import { RegisterUserRequest } from '../domain/model/request/register_user_request'; // Pastikan tipe ini sudah sesuai
 
@@ -69,5 +75,23 @@ export class AuthController {
   @Post('reset-password')
   resetPassword(@Body() dto: ResetPasswordDto) {
     return this.authService.resetPassword(dto.token, dto.newPassword);
+  }
+
+  @UseGuards(AuthGuard)
+  @Post('signature')
+  async saveSignature(
+    @Req() req, 
+    @Body() body: { signature: string },
+  ) {
+    const userId = req.user.id; 
+
+    if (!body.signature) throw new BadRequestException('TTD wajib diisi');
+
+    const user = await this.authService.saveUserSignature(
+      userId,
+      body.signature,
+    );
+
+    return { message: 'Tanda tangan tersimpan, user aktif', user };
   }
 }

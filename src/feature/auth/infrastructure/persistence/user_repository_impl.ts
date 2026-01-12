@@ -13,6 +13,8 @@ import { UserRole } from '../../domain/model/enum/user_role';
 import { getEntityManager } from '../../../../shared/provider/transaction_provider';
 import { CurrentUserProvider } from '../../../../shared/provider/current_user_provider';
 import { UserResponse } from '../../domain/model/response/user_response';
+import { UpdateUserRequest } from '../../domain/model/request/update_user_request';
+import { UserStatus } from '../../domain/model/entities/enum';
 
 @Injectable()
 export class UserRepositoryImpl implements UserRepository {
@@ -26,11 +28,21 @@ export class UserRepositoryImpl implements UserRepository {
     const manager = getEntityManager(this.baseRepo.manager);
     return manager.getRepository(UserEntity);
   }
-  k;
 
-  findMe(): UserResponse | null {
-    return this.currentUser.user;
+  async findMe(): Promise<UserResponse | null> {
+    const payload = this.currentUser.user;
+
+    if (!payload?.id) return null;
+
+    const user = await this.repo.findOne({
+      where: { id: payload.id },
+    });
+
+    if (!user) return null;
+
+    return UserResponse.convertFromEntity(user);
   }
+
   findByEmail(email: string): Promise<UserEntity | null> {
     return this.repo.findOne({ where: { email } });
   }
@@ -38,12 +50,11 @@ export class UserRepositoryImpl implements UserRepository {
   async findAllUsersWithCreditsAndPayments(): Promise<UserEntity[]> {
     return this.repo.find({
       relations: ['credits', 'payments'],
-      where: { isActive: true },
     });
   }
 
   async findById(id: number): Promise<UserEntity | null> {
-    console.log(`Finding user with ID: ${id}`); // Log ID yang diterima
+    console.log(`Finding user with ID: ${id}`); 
     if (!id) {
       console.error('Invalid ID passed to findById');
       throw new Error('Invalid ID');
@@ -77,10 +88,14 @@ export class UserRepositoryImpl implements UserRepository {
       ...data,
       password: hashed,
       role: data.role ?? UserRole.USER,
+      isActive: data.isActive ?? UserStatus.INACTIVE,
     });
   }
 
-  async update(data: RegisterUserRequest, id: number): Promise<UserEntity> {
+  async update(
+    data: UpdateUserRequest & { image?: string },
+    id: number,
+  ): Promise<UserEntity> {
     const user = await this.findById(id);
     if (!user) throw new NotFoundException('User not found');
 
@@ -88,7 +103,14 @@ export class UserRepositoryImpl implements UserRepository {
       data.password = await bcrypt.hash(data.password, 10);
     }
 
-    Object.assign(user, data);
+    Object.assign(user, {
+      ...data,
+      image: data.image ?? user.image,
+      date_of_birth: data.date_of_birth
+        ? new Date(data.date_of_birth)
+        : user.date_of_birth,
+    });
+
     return this.repo.save(user);
   }
 
@@ -155,5 +177,23 @@ export class UserRepositoryImpl implements UserRepository {
     return this.repo.findOne({
       where: { reset_password_token: token },
     });
+  }
+  async deleteProfileImage(userId: number): Promise<UserEntity> {
+    const user = await this.findById(userId);
+    if (!user) throw new NotFoundException('User not found');
+
+    if (user.image) {
+      const fs = await import('fs');
+      const path = await import('path');
+      const filePath = path.join(
+        process.cwd(),
+        'public/uploads/users',
+        user.image,
+      );
+      if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
+    }
+
+    user.image = undefined;
+    return this.repo.save(user);
   }
 }

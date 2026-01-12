@@ -43,8 +43,17 @@ export class BookingClassEntity {
   @Column({ default: true })
   is_active: boolean;
 
+
+  @Column({ type: 'int', default: 0 })
+  reschedule_count: number; 
   @Column({ type: 'text', nullable: true })
-  notes?: string;
+  reschedule_reason?: string;
+
+  @Column({ type: 'timestamp', nullable: true })
+  last_rescheduled_at?: Date;
+
+  @Column({ default: false })
+  rescheduled_by_admin: boolean;
 
   @CreateDateColumn()
   created_at: Date;

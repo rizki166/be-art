@@ -267,7 +267,7 @@ export class PaymentService {
         total: payment.amount,
         status: 'paid',
         productName: pkg.name,
-        nameUser: 'Customer',
+        nameUser: payment.name_in_card,
         emailUser: payment.email,
         phoneNumberUser: payment.phone_number,
         quantityProduct: 1,

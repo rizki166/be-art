@@ -225,8 +225,14 @@ export class BookingClassService {
       }
 
       const now = new Date();
-      if (new Date(booking.class.date) <= now) {
-        throw new BadRequestException('Class already started or finished');
+      const classStart = new Date(booking.class.date);
+
+      const hoursDiff =
+        (classStart.getTime() - now.getTime()) / (1000 * 60 * 60);
+      if (hoursDiff < 12) {
+        throw new BadRequestException(
+          'Cannot cancel class less than 12 hours before start',
+        );
       }
 
       const creditToRefund = booking.class.credit_required;
@@ -251,7 +257,6 @@ export class BookingClassService {
       await manager.save(ClassEntity, booking.class);
 
       let remainingRefund = creditToRefund;
-
       for (const credit of credits) {
         if (remainingRefund <= 0) break;
 
@@ -259,7 +264,6 @@ export class BookingClassService {
         if (refundable <= 0) continue;
 
         const refund = Math.min(refundable, remainingRefund);
-
         credit.remaining_credit += refund;
         remainingRefund -= refund;
         await manager.save(CreditEntity, credit);

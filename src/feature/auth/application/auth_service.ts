@@ -15,6 +15,10 @@ import { UserEntity } from '../domain/model/entities/user_entity';
 import { UserResponse } from '../domain/model/response/user_response';
 import { jwtConstants } from '../../../shared/constant/variable';
 import { UserRole } from '../domain/model/enum/user_role';
+import { UserStatus } from '../domain/model/entities/enum';
+
+import * as fs from 'fs';
+import * as path from 'path';
 
 @Injectable()
 export class AuthService {
@@ -99,7 +103,7 @@ export class AuthService {
 
     const user = await this.usersService.create({
       ...data,
-      isActive: false, 
+      isActive: data.isActive ?? UserStatus.INACTIVE,
     });
 
     if (!user) {
@@ -128,7 +132,7 @@ export class AuthService {
       phone: data.phone,
       name: data.name,
       role: data.role ?? UserRole.USER,
-      isActive: data.isActive,
+      isActive: UserStatus.ACTIVE,
     });
 
     if (!user) {
@@ -139,9 +143,10 @@ export class AuthService {
       access_token: await this.jwtService.signAsync(user.toMap, {
         secret: process.env.JWT_SECRET,
       }),
-      user: user,
+      user,
     };
   }
+
   async requestResetPassword(email: string) {
     const user = await this.usersService.findByEmail(email);
 
@@ -190,5 +195,24 @@ export class AuthService {
     await this.usersService.save(user);
 
     return { message: 'Password reset successfully' };
+  }
+
+  async saveUserSignature(userId: number, signatureBase64: string) {
+    const user = await this.usersService.findById(userId);
+    if (!user) throw new NotFoundException('User tidak ditemukan');
+
+    const dir = path.join(process.cwd(), 'public/uploads/signatures');
+    if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+
+    const fileName = `user_${userId}_${Date.now()}.png`;
+    const filePath = path.join(dir, fileName);
+
+    const base64Data = signatureBase64.replace(/^data:image\/png;base64,/, '');
+    fs.writeFileSync(filePath, base64Data, 'base64');
+
+    user.signature = `uploads/signatures/${fileName}`;
+    user.isActive = UserStatus.ACTIVE;
+
+    return this.usersService.save(user);
   }
 }

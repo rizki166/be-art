@@ -13,5 +13,5 @@ export interface TimetablesRepository {
   findOne(data: Partial<ClassEntity>): Promise<ClassEntity | null>;
   findUpcomingClassUser(userId: number): Promise<ClassEntity[]>;
   findHistoryClassUser(userId: number): Promise<ClassEntity[]>;
-
+  findAllUpcomingClasses(): Promise<ClassEntity[]>;
 }
