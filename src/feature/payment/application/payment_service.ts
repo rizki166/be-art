@@ -212,7 +212,6 @@ export class PaymentService {
     await queryRunner.startTransaction();
 
     try {
-      // 🔒 LOCK PACKAGE ROW
       const lockedPackage = await queryRunner.manager
         .createQueryBuilder(PackageEntity, 'p')
         .setLock('pessimistic_write')
@@ -223,7 +222,6 @@ export class PaymentService {
         throw new Error('Package not found (locked)');
       }
 
-      // ✅ CREATE CREDIT
       const expiredDate = new Date();
       expiredDate.setDate(expiredDate.getDate() + (pkg.validity || 30));
 
