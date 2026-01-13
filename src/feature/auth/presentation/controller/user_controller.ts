@@ -1,9 +1,22 @@
-import { Controller, Get, Param, Res, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  ParseIntPipe,
+  Put,
+  Res,
+  UploadedFile,
+  UseGuards,
+} from '@nestjs/common';
 import { Response } from 'express';
 import { UserService } from '../../application/user_service';
 import ExcelJS from 'exceljs';
 import { AuthGuard } from '../guard/auth_guard';
 import { AdminGuard } from '../guard/admin_guard';
+import { UpdateUserRequest } from '../../domain/model/request/update_user_request';
+import { UploadImage } from 'src/shared/interceptor/upload_response_interceptor';
 
 // @UseGuards(AuthGuard)
 @Controller('api/user')
@@ -89,8 +102,14 @@ export class UserController {
 
   @UseGuards(AuthGuard)
   @Get('me')
-  async findMe() {
-    return await this.userService.findMe();
+  async me() {
+    const user = await this.userService.findMe();
+
+    return {
+      status: true,
+      message: 'Success',
+      data: user?.toMap,
+    };
   }
 
   @UseGuards(AuthGuard)
@@ -99,9 +118,25 @@ export class UserController {
     return await this.userService.findById(parseInt(id, 10));
   }
 
-  @UseGuards(AuthGuard,AdminGuard)
+  @UseGuards(AuthGuard, AdminGuard)
   @Get('summary/:id')
   async adminFindById(@Param('id') id: string) {
     return await this.userService.findByIdWithSummary(parseInt(id, 10));
+  }
+  @UseGuards(AuthGuard)
+  @Put(':id')
+  @UploadImage('uploads/users')
+  async updateUser(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() body: UpdateUserRequest,
+    @UploadedFile() file?: Express.Multer.File,
+  ) {
+    const image = file ? file.filename : undefined;
+    return this.userService.update(id, body, image);
+  }
+  @UseGuards(AuthGuard)
+  @Delete(':id/image')
+  async deleteImage(@Param('id') id: string) {
+    return this.userService.deleteProfileImage(+id);
   }
 }

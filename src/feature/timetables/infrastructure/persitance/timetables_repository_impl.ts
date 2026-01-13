@@ -85,4 +85,8 @@ export class TimetablesRepositoryImpl implements TimetablesRepository {
       )
       .execute();
   }
+
+  async findAllUpcomingClasses(): Promise<ClassEntity[]> {
+    return this.repo.find({ where: { date: LessThan(new Date()) } }); 
+  }
 }

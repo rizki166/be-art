@@ -107,18 +107,9 @@ export class PackageService {
   async getMemberPackages(userId: number) {
     const packages = await this.packageRepository.findMemberPackages(userId);
 
-    const mappedPackages = packages.map((p) => ({
-      ...p,
-      final_price: this.calculateFinalPrice(
-        p.price,
-        p.discount,
-        p.discount_type,
-      ),
-    }));
-
     return {
-      active: mappedPackages.filter((p) => p.status === 'ACTIVE'),
-      expired: mappedPackages.filter((p) => p.status === 'EXPIRED'),
+      active: packages.filter((p) => p.status === 'ACTIVE'),
+      expired: packages.filter((p) => p.status === 'EXPIRED'),
     };
   }
 }

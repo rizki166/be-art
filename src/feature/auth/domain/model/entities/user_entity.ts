@@ -4,6 +4,7 @@ import { UserRole } from '../enum/user_role';
 import { CreditEntity } from '../../../../credits/domain/model/entities/credits_entity';
 import { BookingClassEntity } from '../../../../booking/domain/model/entities/booking_entity';
 import { PaymentEntity } from '../../../../payment/domain/model/entities/payment_entity';
+import { UserStatus } from './enum';
 
 @Entity('users')
 export class UserEntity extends DefaultEntity {
@@ -31,8 +32,24 @@ export class UserEntity extends DefaultEntity {
   @Column({ nullable: true })
   last_activity?: Date;
 
-  @Column({ default: true, name: 'is_active' })
-  isActive: boolean;
+  @Column({ nullable: true })
+  address?: string;
+
+  @Column({ nullable: true })
+  signature?: string;
+  
+  @Column({ nullable: true })
+  date_of_birth?: Date;
+
+  @Column({ nullable: true })
+  gender?: string;
+  @Column({
+    type: 'enum',
+    enum: UserStatus,
+    default: UserStatus.INACTIVE,
+    name: 'is_active',
+  })
+  isActive: UserStatus;
 
   @OneToMany(() => CreditEntity, (credit) => credit.user)
   credits: CreditEntity[];

@@ -56,6 +56,7 @@ export class PaymentRepositoryImpl implements PaymentRepository {
 
         'package.name',
         'package.price',
+        'package.final_price',
       ])
       .where('payment.user_id = :userId', { userId })
       .getMany();

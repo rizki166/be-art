@@ -64,7 +64,7 @@ export class PackageRepositoryImpl implements PackageRepository {
     if (!payments.length) return [];
 
     const now = new Date();
-    const packageMap = new Map<number, MemberPackageResponse>();
+    const packages: MemberPackageResponse[] = [];
 
     for (const payment of payments) {
       const credits = await this.creditRepo.find({
@@ -84,32 +84,23 @@ export class PackageRepositoryImpl implements PackageRepository {
       );
       const latestExpired = credits[0].expired_at;
 
-      if (!packageMap.has(payment.package.id)) {
-        packageMap.set(payment.package.id, {
-          package_id: payment.package.id,
-          package_name: payment.package.name,
-          credit: payment.package.credit,
-          validity: payment.package.validity,
-          total_credit: totalCredit,
-          remaining_credit: remainingCredit,
-          price: payment.package.price,
-          discount: payment.package.discount,
-          discount_type: payment.package.discount_type,
-          final_price: payment.package.final_price,
-          expired_at: latestExpired,
-          status:
-            latestExpired > now && remainingCredit > 0 ? 'ACTIVE' : 'EXPIRED',
-        });
-      } else {
-        const existing = packageMap.get(payment.package.id)!;
-        existing.total_credit = totalCredit;
-        existing.remaining_credit = remainingCredit;
-        existing.expired_at = latestExpired;
-        existing.status =
-          latestExpired > now && remainingCredit > 0 ? 'ACTIVE' : 'EXPIRED';
-      }
+      packages.push({
+        package_id: payment.package.id,
+        package_name: payment.package.name,
+        credit: payment.package.credit,
+        validity: payment.package.validity,
+        total_credit: totalCredit,
+        remaining_credit: remainingCredit,
+        price: payment.package.price,
+        discount: payment.package.discount,
+        discount_type: payment.package.discount_type,
+        final_price: payment.package.final_price,
+        expired_at: latestExpired,
+        status:
+          latestExpired > now && remainingCredit > 0 ? 'ACTIVE' : 'EXPIRED',
+      });
     }
 
-    return Array.from(packageMap.values());
+    return packages;
   }
 }
