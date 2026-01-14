@@ -19,6 +19,7 @@ import { PaymentService } from '../../application/payment_service';
 import { CreatePaymentRequest } from '../../domain/model/request/payment_request';
 import * as ExcelJS from 'exceljs';
 import PDFDocument from 'pdfkit';
+import { AdminGuard } from 'src/feature/auth/presentation/guard/admin_guard';
 
 interface AuthenticatedRequest extends Request {
   user?: any;
@@ -42,6 +43,18 @@ export class PaymentController {
       message: 'Payment created successfully',
       data: result,
     };
+  }
+
+  @Post('admin/duitku')
+  @UseGuards(AuthGuard, AdminGuard)
+  async createPaymentDuitkuByAdmin(@Req() req, @Body() body) {
+    return this.paymentService.createPaymentDuitkuByAdmin(req.user.id, body);
+  }
+
+  @Post('admin/payment')
+  @UseGuards(AuthGuard, AdminGuard)
+  async createPaymentByAdmin(@Req() req, @Body() body) {
+    return this.paymentService.createPaymentManualByAdmin(req.user.id, body);
   }
 
   @UseGuards(AuthGuard)

@@ -59,6 +59,139 @@ export class PaymentService {
     return this.paymentRepository.findAllWithPackage();
   }
 
+  async createPaymentDuitkuByAdmin(
+    adminId: number,
+    dto: {
+      target_user_id: number;
+      package_id: number;
+      payment_method: string;
+      email: string;
+      phone_number: string;
+      name_in_card: string;
+    },
+  ) {
+    const admin = await this.userRepository.findById(adminId);
+    if (!admin) throw new NotFoundException('Admin not found');
+
+    const targetUser = await this.userRepository.findById(dto.target_user_id);
+    if (!targetUser) throw new NotFoundException('Target user not found');
+
+    const pkg = await this.packageRepository.findById(dto.package_id);
+    if (!pkg) throw new NotFoundException('Package not found');
+
+    const payment = this.paymentRepository.create({
+      transaction_id: `TRX-${Date.now()}`,
+      user_id: targetUser.id,
+      name_in_card: dto.name_in_card || targetUser.name || 'Customer',
+      package_id: pkg.id,
+      amount: pkg.final_price,
+      payment_method: dto.payment_method,
+      email: dto.email,
+      phone_number: dto.phone_number,
+      status: 'pending',
+      created_by_admin: adminId,
+      
+    });
+
+    const savedPayment = await this.paymentRepository.save(payment);
+
+    const payload = {
+      paymentRepositoryId: this.configService.get<string>('PAYMENT_REPO_ID'),
+      merchantCode: this.configService.get<string>('PAYMENT_REPO_ID'),
+      paymentAmount: savedPayment.amount,
+      paymentMethod: dto.payment_method,
+      merchantOrderId: `MPODD-${savedPayment.id}`,
+      productDetails: pkg.name,
+      expiryPeriod: 15,
+      mode:
+        this.configService.get<string>('ENV') === 'production'
+          ? 'production'
+          : 'sandbox',
+      firstName: dto.name_in_card,
+      lastName: '',
+      email: dto.email,
+      phoneNumber: dto.phone_number,
+      callbackUrl: this.configService.get<string>('APP_URL'),
+      returnUrl: this.configService.get<string>('RETURN_URL'),
+    };
+
+    const res = await axios.post(
+      `${this.configService.get<string>('PAYMENT_BASE_URL')}/api/order/create`,
+      payload,
+      {
+        headers: {
+          Token: this.configService.get<string>('PAYMENT_TOKEN'),
+          'Content-Type': 'application/json',
+        },
+      },
+    );
+
+    const result = res.data?.data?.result;
+    if (!result) throw new Error('Invalid Duitku response');
+
+    savedPayment.va_number = result.vaNumber || null;
+    savedPayment.payment_url = result.paymentUrl || null;
+    savedPayment.qr_string = result.qrString || null;
+
+    await this.paymentRepository.save(savedPayment);
+
+    return {
+      payment_id: savedPayment.id,
+      transaction_id: savedPayment.transaction_id,
+      amount: savedPayment.amount,
+      va_number: result.vaNumber,
+      qr_string: result.qrString,
+      payment_url: result.paymentUrl,
+      status: savedPayment.status,
+    };
+  }
+
+  async createPaymentManualByAdmin(
+    adminId: number,
+    dto: {
+      target_user_id: number;
+      package_id: number;
+      payment_method: string; 
+      email: string;
+      phone_number: string;
+      name_in_card: string;
+    },
+  ) {
+    const admin = await this.userRepository.findById(adminId);
+    if (!admin) throw new NotFoundException('Admin not found');
+
+    const targetUser = await this.userRepository.findById(dto.target_user_id);
+    if (!targetUser) throw new NotFoundException('Target user not found');
+
+    const pkg = await this.packageRepository.findById(dto.package_id);
+    if (!pkg) throw new NotFoundException('Package not found');
+
+    const payment = this.paymentRepository.create({
+      transaction_id: `TRX-${Date.now()}`,
+      user_id: targetUser.id,
+      package_id: pkg.id,
+      name_in_card: dto.name_in_card || targetUser.name || 'Customer',
+      amount: pkg.final_price,
+      payment_method: dto.payment_method,
+      email: dto.email,
+      phone_number: dto.phone_number,
+      status: 'success', 
+      created_by_admin: adminId,
+    });
+
+    const savedPayment = await this.paymentRepository.save(payment);
+
+    const invoiceId = await this.generateCredit(savedPayment, pkg);
+
+    return {
+      payment_id: savedPayment.id,
+      transaction_id: savedPayment.transaction_id,
+      amount: savedPayment.amount,
+      status: savedPayment.status,
+      invoiceId,
+    };
+  }
+
   async createPayment(
     userId: number,
     dto: CreatePaymentRequest,
@@ -88,7 +221,6 @@ export class PaymentService {
     if (savedPayment.status === 'success') {
       invoiceId = await this.generateCredit(savedPayment, pkg);
     }
-
     return {
       ...new PaymentResponse(savedPayment),
       invoiceId: invoiceId ?? 0,
@@ -123,7 +255,7 @@ export class PaymentService {
       paymentMethod: dto.payment_method,
       merchantOrderId: `MPODD-${savedPayment.id}`,
       productDetails: pkg.name,
-      expiryPeriod: 100,
+      expiryPeriod: 15,
       mode:
         this.configService.get<string>('ENV') === 'production'
           ? 'production'
