@@ -19,7 +19,6 @@ export class PaymentEntity {
   @Column({ type: 'varchar', length: 100, nullable: true })
   transaction_id?: string;
 
-  
   @ManyToOne(() => UserEntity)
   @JoinColumn({ name: 'user_id' })
   user: UserEntity;
@@ -63,6 +62,9 @@ export class PaymentEntity {
 
   @Column({ type: 'varchar', nullable: true })
   phone_number?: string;
+
+  @Column({ type: 'int', nullable: true })
+  created_by_admin: number;
 
   @CreateDateColumn({ name: 'created_at' })
   created_at: Date;
