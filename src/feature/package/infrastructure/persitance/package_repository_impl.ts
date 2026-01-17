@@ -3,10 +3,12 @@ import { PackageEntity } from '../../domain/model/entities/package_entity';
 import { PackageRepository } from '../../domain/repository/package_repository';
 import { Injectable } from '@nestjs/common';
 import { getEntityManager } from 'src/shared/provider/transaction_provider';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import { MemberPackageResponse } from '../../domain/model/response/package_response';
 import { PaymentEntity } from 'src/feature/payment/domain/model/entities/payment_entity';
 import { CreditEntity } from 'src/feature/credits/domain/model/entities/credits_entity';
+import { ClassEntityPackage } from 'src/feature/class/domain/entities/class.entity';
+import { PackageRequest } from '../../domain/model/request/package_request';
 
 @Injectable()
 export class PackageRepositoryImpl implements PackageRepository {
@@ -26,25 +28,65 @@ export class PackageRepositoryImpl implements PackageRepository {
   }
 
   async findAll(): Promise<PackageEntity[]> {
-    return this.repo.find();
+    return this.repo.find({
+      relations: ['allowedClasses'],
+      order: {
+        created_at: 'DESC',
+      },
+    });
   }
 
   async findById(id: number): Promise<PackageEntity | null> {
-    return this.repo.findOneBy({ id });
+    return this.repo.findOne({
+      where: { id },
+      relations: ['allowedClasses'],
+    });
   }
 
   async findByName(name: string): Promise<PackageEntity | null> {
     return this.repo.findOneBy({ name });
   }
 
-  async create(data: PackageEntity): Promise<PackageEntity | null> {
-    return this.repo.save(data);
+  async create(data: PackageRequest): Promise<PackageEntity | null> {
+    const { allowedClassIds, ...packageData } = data;
+
+    const newPackage = this.repo.create(packageData);
+
+    if (allowedClassIds && allowedClassIds.length > 0) {
+      const classes = await this.repo.manager.find(ClassEntityPackage, {
+        where: { id: In(allowedClassIds) },
+      });
+
+      newPackage.allowedClasses = classes;
+    }
+
+    return this.repo.save(newPackage);
   }
 
-  async update(data: PackageEntity, id: number): Promise<PackageEntity | null> {
-    return this.repo.save({ ...data, id });
-  }
+  async update(
+    data: PackageRequest,
+    id: number,
+  ): Promise<PackageEntity | null> {
+    const { allowedClassIds, ...packageData } = data;
 
+    const existing = await this.repo.findOne({
+      where: { id },
+      relations: ['allowedClasses'],
+    });
+
+    if (!existing) return null;
+
+    Object.assign(existing, packageData);
+
+    if (allowedClassIds && allowedClassIds.length > 0) {
+      const classes = await this.repo.manager.find(ClassEntityPackage, {
+        where: { id: In(allowedClassIds) },
+      });
+      existing.allowedClasses = classes;
+    }
+
+    return this.repo.save(existing);
+  }
   async removeById(id: number): Promise<void> {
     await this.repo.delete(id);
   }
@@ -96,6 +138,10 @@ export class PackageRepositoryImpl implements PackageRepository {
         discount_type: payment.package.discount_type,
         final_price: payment.package.final_price,
         expired_at: latestExpired,
+        is_trial: payment.package.is_trial,
+        typePackage: payment.package.typePackage,
+        instructorLevel: payment.package.instructorLevel,
+        description: payment.package.description,
         status:
           latestExpired > now && remainingCredit > 0 ? 'ACTIVE' : 'EXPIRED',
       });

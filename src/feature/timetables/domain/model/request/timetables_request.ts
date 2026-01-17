@@ -28,6 +28,9 @@ export class CreateTimetablesRequest {
   @IsNumber()
   credit_required: number;
 
+  @IsString()
+  instructorLevel: string;
+
   @IsDateString()
   date: string;
   @IsString()

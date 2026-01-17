@@ -21,13 +21,11 @@ export class PaymentRepositoryImpl implements PaymentRepository {
   }
 
   findById(id: number): Promise<PaymentEntity | null> {
-  return this.repo.findOne({
-    where: { id },
-    relations: ['package', 'user'], 
-    
-  });
-}
-
+    return this.repo.findOne({
+      where: { id },
+      relations: ['package', 'user'],
+    });
+  }
 
   findByName(name: string): Promise<PaymentEntity | null> {
     return this.repo.findOne({ where: { transaction_id: name } });
@@ -90,5 +88,29 @@ export class PaymentRepositoryImpl implements PaymentRepository {
       .getRawOne();
 
     return Number(result?.total ?? 0);
+  }
+  async findSuccessfulTrialByUser(
+    userId: number,
+  ): Promise<PaymentEntity | null> {
+    return this.repo.findOne({
+      where: {
+        user_id: userId,
+        status: 'success',
+        package: {
+          is_trial: true,
+        },
+      },
+      relations: ['package'],
+    });
+  }
+
+  async markCompletedBefore(): Promise<void> {
+    await this.repo
+      .createQueryBuilder()
+      .update(PaymentEntity)
+      .set({ status: 'success' })
+      .where('status = :status', { status: 'pending' })
+      .andWhere('created_at < :date', { date: new Date() })
+      .execute();
   }
 }

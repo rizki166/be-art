@@ -35,19 +35,21 @@ export class PackageService {
   async getPackages() {
     const packages = await this.packageRepository.findAll();
 
-    return (
-      packages
-        // .filter((p) => p.status === 'ACTIVE')
-        .map((p) => ({
-          ...p,
-          final_price: this.calculateFinalPrice(
-            p.price,
-            p.discount,
-            p.discount_type,
-          ),
-        }))
-    );
+    return packages.map((p) => ({
+      ...p,
+      final_price: this.calculateFinalPrice(
+        p.price,
+        p.discount,
+        p.discount_type,
+      ),
+      allowedClasses: p.allowedClasses?.map((c) => ({
+        id: c.id,
+        nameClass: c.nameClass,
+        typeClass: c.typeClass,
+      })),
+    }));
   }
+
   async getPackagesActive() {
     const packages = await this.packageRepository.findAll();
     return packages
@@ -59,6 +61,11 @@ export class PackageService {
           p.discount,
           p.discount_type,
         ),
+        allowedClasses: p.allowedClasses?.map((c) => ({
+          id: c.id,
+          nameClass: c.nameClass,
+          typeClass: c.typeClass,
+        })),
       }));
   }
 
@@ -73,6 +80,11 @@ export class PackageService {
           p.discount,
           p.discount_type,
         ),
+        allowedClasses: p.allowedClasses?.map((c) => ({
+          id: c.id,
+          nameClass: c.nameClass,
+          typeClass: c.typeClass,
+        })),
       }));
   }
   async getPackageById(id: number) {
@@ -89,6 +101,11 @@ export class PackageService {
         pkg.discount,
         pkg.discount_type,
       ),
+      allowedClasses: pkg.allowedClasses?.map((c) => ({
+        id: c.id,
+        nameClass: c.nameClass,
+        typeClass: c.typeClass,
+      })),
     };
   }
 

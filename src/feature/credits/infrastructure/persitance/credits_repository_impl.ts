@@ -110,4 +110,18 @@ export class CreditsRepositoryImpl implements CreditsRepository {
 
     return this.repo.save(credit);
   }
+
+  async findActiveCreditsByUsers(userId: number): Promise<CreditEntity[]> {
+    return this.repo.find({
+      where: {
+        user_id: userId,
+        expired_at: MoreThan(new Date()),
+        remaining_credit: MoreThan(0),
+      },
+      relations: [
+        'package',
+        'package.allowedClasses', 
+      ],
+    });
+  }
 }
