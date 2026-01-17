@@ -8,18 +8,20 @@ import { PaymentRepositoryImpl } from '../../infrastructure/persitance/payment_r
 import { PackageModule } from 'src/feature/package/presentation/module/package_module';
 import { CreditModule } from 'src/feature/credits/presentation/module/credits_module';
 import { UserModule } from 'src/feature/auth/presentation/module/user_module';
+import { PaymentCronService } from '../../application/payment_cron';
 
 @Module({
   imports: [
     TypeOrmModule.forFeature([PaymentEntity]),
     PackageModule,
     CreditModule,
-    forwardRef(() => UserModule), 
+    forwardRef(() => UserModule),
   ],
 
   controllers: [PaymentController],
   providers: [
     PaymentService,
+    PaymentCronService,
     {
       provide: PAYMENT_REPOSITORY,
       useClass: PaymentRepositoryImpl,

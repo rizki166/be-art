@@ -1,7 +1,9 @@
 import {
+  Body,
   Controller,
   Get,
   Param,
+  ParseIntPipe,
   Patch,
   Post,
   Req,
@@ -10,6 +12,7 @@ import {
 import { BookingClassService } from '../../application/booking_service';
 import { AuthGuard } from 'src/feature/auth/presentation/guard/auth_guard';
 import { AdminGuard } from 'src/feature/auth/presentation/guard/admin_guard';
+import { RescheduleBookingDto } from 'src/feature/timetables/domain/model/request/reschedule-booking.dto';
 
 @Controller('api/bookings')
 export class BookingClassController {
@@ -68,11 +71,21 @@ export class BookingClassController {
   }
   @UseGuards(AuthGuard)
   @Get('class/:userId/users')
- 
-
   @UseGuards(AuthGuard, AdminGuard)
   @Get(':id')
   getBookingId(@Req() req, @Param('id') id: number) {
     return this.bookingClassService.getBookingId(id);
+  }
+
+  @Post(':bookingId/reschedule')
+  async rescheduleBooking(
+    @Param('bookingId', ParseIntPipe) bookingId: number,
+    @Body() dto: RescheduleBookingDto,
+  ) {
+    return this.bookingClassService.rescheduleBooking(
+      bookingId,
+      dto.new_class_id,
+      dto.reason,
+    );
   }
 }

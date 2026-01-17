@@ -112,7 +112,6 @@ export class PaymentController {
     let payments = await this.paymentService.findAll();
     payments = payments.filter((p) => p.status === 'success');
 
-    // filter by date
     if (startDate && endDate) {
       const start = new Date(startDate);
       const end = new Date(endDate);
@@ -130,7 +129,7 @@ export class PaymentController {
 
       sheet.columns = [
         { header: 'ID', key: 'id', width: 10 },
-        { header: 'User ID', key: 'user_id', width: 15 },
+        { header: 'Name', key: 'name_in_card', width: 15 },
         { header: 'Package', key: 'package', width: 25 },
         { header: 'Amount', key: 'amount', width: 15 },
         { header: 'Status', key: 'status', width: 15 },
@@ -141,7 +140,7 @@ export class PaymentController {
       payments.forEach((p) => {
         sheet.addRow({
           id: p.id,
-          user_id: p.user_id,
+          name_in_card: p.name_in_card,
           package: p.package?.name ?? 'N/A',
           amount: p.amount,
           status: p.status,
@@ -224,16 +223,16 @@ export class PaymentController {
     }));
   }
 
-  @Post('expire-pending')
-  @HttpCode(HttpStatus.OK)
-  async expirePendingPayments() {
-    await this.paymentService.expirePendingPayments();
-    return {
-      status: true,
-      message:
-        'Pending payments processed and expired if older than 30 minutes',
-    };
-  }
+  // @Post('expire-pending')
+  // @HttpCode(HttpStatus.OK)
+  // async expirePendingPayments() {
+  //   await this.paymentService.expirePendingPayments();
+  //   return {
+  //     status: true,
+  //     message:
+  //       'Pending payments processed and expired if older than 30 minutes',
+  //   };
+  // }
   @UseGuards(AuthGuard)
   @Get('totalspent')
   totalspentByUser(@Req() req: AuthenticatedRequest) {

@@ -8,6 +8,7 @@ import {
   Check,
 } from 'typeorm';
 import { BookingClassEntity } from '../../../../booking/domain/model/entities/booking_entity';
+import { ClassEntityPackage } from '../../../../class/domain/entities/class.entity';
 
 @Entity({ name: 'classes' })
 @Check(`remaining_capacity >= 0`)
@@ -18,8 +19,8 @@ export class ClassEntity {
   @Column({ type: 'varchar', length: 100 })
   name_class: string;
 
-  @Column({ type: 'varchar', length: 100 })
-  type_class: string;
+  @Column({ nullable: true })
+  type_class?: string;
 
   @Column({ type: 'varchar', length: 50 })
   instructor: string;
@@ -39,6 +40,9 @@ export class ClassEntity {
   @Column({ type: 'timestamp' })
   date: Date;
 
+  @Column({ nullable: true })
+  instructorLevel: string;
+
   @Column({
     type: 'enum',
     enum: ['AVAILABLE', 'FULL', 'CANCELLED', 'COMPLETED'],
@@ -54,4 +58,7 @@ export class ClassEntity {
 
   @OneToMany(() => BookingClassEntity, (booking) => booking.class)
   bookings: BookingClassEntity[];
+
+  @OneToMany(() => ClassEntityPackage, (pkgCls) => pkgCls.class)
+  packageVariants: ClassEntityPackage[];
 }
