@@ -13,7 +13,7 @@ export class CreatePaymentRequest {
   package_id: number;
 
   @IsString()
-  payment_method: string; 
+  payment_method: string;
 
   @IsString()
   @IsOptional()
@@ -43,4 +43,12 @@ export class CreatePaymentRequest {
   @IsString()
   @IsOptional()
   phone_number?: string;
+
+  @IsNumber()
+  @IsOptional()
+  total_price?: number;
+
+  @IsNumber()
+  @IsOptional()
+  created_by_admin?: number;
 }

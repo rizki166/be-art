@@ -18,7 +18,7 @@ export interface CreditsRepository {
   findAllCreditsByUser(userId: number): Promise<CreditEntity[]>;
 
   findActiveCreditsByUser(userId: number): Promise<CreditEntity[]>;
-
+  findActiveCreditsByUsers(userId: number): Promise<CreditEntity[]>;
   decreaseCredit(creditId: number, creditUsed: number): Promise<CreditEntity>;
   addCreditRefund(
     userId: number,

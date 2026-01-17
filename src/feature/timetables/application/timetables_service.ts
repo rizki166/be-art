@@ -25,6 +25,7 @@ import { BookingClassEntity } from 'src/feature/booking/domain/model/entities/bo
 import { CreditEntity } from 'src/feature/credits/domain/model/entities/credits_entity';
 import { CreditActivityEntity } from 'src/feature/credits/domain/model/entities/credits_activity';
 import { BookingRescheduleHistoryEntity } from 'src/feature/booking/domain/model/entities/reschedule_history';
+import { ClassEntityPackage } from 'src/feature/class/domain/entities/class.entity';
 
 @Injectable()
 export class TimetablesService {
@@ -50,43 +51,67 @@ export class TimetablesService {
     return this.timetablesRepository.findById(id);
   }
 
-  async create(data: Partial<ClassEntity>): Promise<ClassEntity> {
+  async create(
+    data: Partial<ClassEntity> & { classPackageId: number },
+  ): Promise<ClassEntity> {
     const date = data.date ? new Date(data.date) : new Date();
-
     if (isNaN(date.getTime())) {
       throw new BadRequestException('Invalid date format');
     }
 
-    const classTime = `${date.getHours()}:${date.getMinutes()}`;
+    const classPackage = await this.dataSource
+      .getRepository(ClassEntityPackage)
+      .findOne({
+        where: { id: data.classPackageId },
+        relations: ['class'],
+      });
 
-    const existingClass = await this.timetablesRepository.findOne({
-      name_class: data.name_class,
-      instructor: data.instructor,
-      date: date,
-    });
-
-    if (existingClass) {
-      const existingClassTime = `${new Date(existingClass.date).getHours()}:${new Date(existingClass.date).getMinutes()}`;
-      if (existingClassTime === classTime) {
-        throw new ConflictException('Class with the same time already exists');
-      }
+    if (!classPackage) {
+      throw new NotFoundException('Class package tidak ditemukan');
     }
 
-    const capacity = Number(data.capacity);
+    const name_class = classPackage.nameClass;
+    const type_class = classPackage.typeClass;
+    const instructorLevel = classPackage.instructorLevel;
 
+    const capacity = Number(data.capacity);
     if (isNaN(capacity) || capacity <= 0) {
       throw new BadRequestException('Invalid capacity value');
     }
 
-    const entity = this.timetablesRepository.create({
-      ...data,
+    const existingClass = await this.timetablesRepository.findOne({
+      name_class,
+      instructor: data.instructor,
       date,
-      capacity: capacity,
-      remaining_capacity: capacity,
-      status: 'AVAILABLE',
     });
 
-    return await this.timetablesRepository.save(entity);
+    if (existingClass) {
+      const existingClassTime = `${new Date(existingClass.date).getHours()}:${new Date(existingClass.date).getMinutes()}`;
+      const newClassTime = `${date.getHours()}:${date.getMinutes()}`;
+      if (existingClassTime === newClassTime) {
+        throw new ConflictException('Class dengan waktu yang sama sudah ada');
+      }
+    }
+
+    const entity = this.timetablesRepository.create({
+      name_class,
+      type_class,
+      date,
+      instructorLevel,
+      instructor: data.instructor,
+      duration: data.duration,
+      capacity,
+      remaining_capacity: capacity,
+      status: 'AVAILABLE',
+      credit_required: data.credit_required ?? 1,
+    });
+
+    const savedClass = await this.timetablesRepository.save(entity);
+
+    classPackage.class = savedClass;
+    await this.dataSource.getRepository(ClassEntityPackage).save(classPackage);
+
+    return savedClass;
   }
 
   async removeById(id: number): Promise<void> {

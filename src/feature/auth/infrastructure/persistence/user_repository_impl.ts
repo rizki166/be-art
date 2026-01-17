@@ -54,7 +54,7 @@ export class UserRepositoryImpl implements UserRepository {
   }
 
   async findById(id: number): Promise<UserEntity | null> {
-    console.log(`Finding user with ID: ${id}`); 
+    console.log(`Finding user with ID: ${id}`);
     if (!id) {
       console.error('Invalid ID passed to findById');
       throw new Error('Invalid ID');
@@ -125,7 +125,17 @@ export class UserRepositoryImpl implements UserRepository {
     return this.baseRepo
       .createQueryBuilder('user')
 
-      .select(['user.id', 'user.name', 'user.email', 'user.role'])
+      .select([
+        'user.id',
+        'user.name',
+        'user.email',
+        'user.role',
+        'user.image',
+        'user.phone',
+        'user.date_of_birth',
+        'user.isActive',
+        // 'created_at',
+      ])
 
       .leftJoin('user.payments', 'payment', 'payment.status = :paymentStatus', {
         paymentStatus: 'success',

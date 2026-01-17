@@ -114,7 +114,7 @@ export class CreditService {
     return this.CreditActivityRepository.getallByUserId(userId);
   }
 
-@Cron(CronExpression.EVERY_HOUR) 
+  @Cron(CronExpression.EVERY_HOUR)
   async handleExpiredCredits() {
     const creditRepo = this.dataSource.getRepository(CreditEntity);
     const activityRepo = this.dataSource.getRepository(CreditActivityEntity);
@@ -193,4 +193,27 @@ export class CreditService {
   //     total_active_credits: totalActiveCredits,
   //   };
   // }
+
+  async getUserActivePackages(userId: number) {
+    if (!userId || isNaN(Number(userId))) {
+      throw new BadRequestException('User ID not valid');
+    }
+
+    const credits =
+      await this.CreditsRepository.findActiveCreditsByUsers(userId);
+
+
+
+    const packagesMap = new Map<number, any>();
+
+    for (const credit of credits) {
+      if (!credit.package) continue;
+
+      if (!packagesMap.has(credit.package.id)) {
+        packagesMap.set(credit.package.id, credit.package);
+      }
+    }
+
+    return Array.from(packagesMap.values());
+  }
 }

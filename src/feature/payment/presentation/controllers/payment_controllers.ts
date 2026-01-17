@@ -19,6 +19,7 @@ import { PaymentService } from '../../application/payment_service';
 import { CreatePaymentRequest } from '../../domain/model/request/payment_request';
 import * as ExcelJS from 'exceljs';
 import PDFDocument from 'pdfkit';
+import { AdminGuard } from 'src/feature/auth/presentation/guard/admin_guard';
 
 interface AuthenticatedRequest extends Request {
   user?: any;
@@ -42,6 +43,18 @@ export class PaymentController {
       message: 'Payment created successfully',
       data: result,
     };
+  }
+
+  @Post('admin/duitku')
+  @UseGuards(AuthGuard, AdminGuard)
+  async createPaymentDuitkuByAdmin(@Req() req, @Body() body) {
+    return this.paymentService.createPaymentDuitkuByAdmin(req.user.id, body);
+  }
+
+  @Post('admin/payment')
+  @UseGuards(AuthGuard, AdminGuard)
+  async createPaymentByAdmin(@Req() req, @Body() body) {
+    return this.paymentService.createPaymentManualByAdmin(req.user.id, body);
   }
 
   @UseGuards(AuthGuard)
@@ -99,7 +112,6 @@ export class PaymentController {
     let payments = await this.paymentService.findAll();
     payments = payments.filter((p) => p.status === 'success');
 
-    // filter by date
     if (startDate && endDate) {
       const start = new Date(startDate);
       const end = new Date(endDate);
@@ -117,7 +129,7 @@ export class PaymentController {
 
       sheet.columns = [
         { header: 'ID', key: 'id', width: 10 },
-        { header: 'User ID', key: 'user_id', width: 15 },
+        { header: 'Name', key: 'name_in_card', width: 15 },
         { header: 'Package', key: 'package', width: 25 },
         { header: 'Amount', key: 'amount', width: 15 },
         { header: 'Status', key: 'status', width: 15 },
@@ -128,7 +140,7 @@ export class PaymentController {
       payments.forEach((p) => {
         sheet.addRow({
           id: p.id,
-          user_id: p.user_id,
+          name_in_card: p.name_in_card,
           package: p.package?.name ?? 'N/A',
           amount: p.amount,
           status: p.status,
@@ -211,16 +223,16 @@ export class PaymentController {
     }));
   }
 
-  @Post('expire-pending')
-  @HttpCode(HttpStatus.OK)
-  async expirePendingPayments() {
-    await this.paymentService.expirePendingPayments();
-    return {
-      status: true,
-      message:
-        'Pending payments processed and expired if older than 30 minutes',
-    };
-  }
+  // @Post('expire-pending')
+  // @HttpCode(HttpStatus.OK)
+  // async expirePendingPayments() {
+  //   await this.paymentService.expirePendingPayments();
+  //   return {
+  //     status: true,
+  //     message:
+  //       'Pending payments processed and expired if older than 30 minutes',
+  //   };
+  // }
   @UseGuards(AuthGuard)
   @Get('totalspent')
   totalspentByUser(@Req() req: AuthenticatedRequest) {

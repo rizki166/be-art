@@ -11,6 +11,7 @@ import {
   HttpException,
   HttpStatus,
   ParseIntPipe,
+  BadRequestException,
 } from '@nestjs/common';
 import { Request } from 'express';
 // import { AuthGuard } from 'src/feature/auth/presentation/guard/auth_guard';
@@ -97,18 +98,22 @@ export class TimeTablesController {
   }
 
   @Post('create')
-  async create(@Body() data: CreateTimetablesRequest) {
-    const payload: Partial<ClassEntity> = {
-      name_class: data.name_class,
-      type_class: data.type_class,
+  async create(
+    @Body() data: CreateTimetablesRequest & { classPackageId: number },
+  ) {
+    if (!data.classPackageId) {
+      throw new BadRequestException('classPackageId wajib dipilih');
+
+    }
+
+    const payload: Partial<ClassEntity> & { classPackageId: number } = {
       instructor: data.instructor,
       duration: data.duration,
+      instructorLevel:data.instructorLevel,
       capacity: data.capacity,
       credit_required: data.credit_required,
       date: new Date(data.date),
-
-      status: 'AVAILABLE',
-      remaining_capacity: data.capacity,
+      classPackageId: data.classPackageId, 
     };
 
     return this.timetablesService.create(payload);
@@ -128,7 +133,7 @@ export class TimeTablesController {
     return this.timetablesService.rescheduleBooking(
       bookingId,
       dto.new_class_id,
-      dto.reason, 
+      dto.reason,
     );
   }
 

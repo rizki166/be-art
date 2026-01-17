@@ -11,9 +11,13 @@ export class PackageResponse {
   price: number | null;
   discount_type: string | null;
   final_price: number | null;
+  instructorLevel: string | null;
   status: string | null;
   active_package_member: number | null;
   expired_package_member: number | null;
+  description: string | null;
+  typePackage: string | null;
+  is_trial: boolean | null;
   created_at: Date | null;
   updated_at: Date | null;
 
@@ -29,6 +33,10 @@ export class PackageResponse {
     discount_type: string | null,
     final_price: number | null,
     status: string | null,
+    instructorLevel: string | null,
+    typePackage: string | null,
+    description: string | null,
+    is_trial: boolean | null,
 
     active_package_member: number | null,
     expired_package_member: number | null,
@@ -46,6 +54,10 @@ export class PackageResponse {
     this.discount_type = discount_type;
     this.final_price = final_price;
     this.status = status;
+    this.typePackage = typePackage;
+    this.description = description;
+    this.instructorLevel = instructorLevel;
+    this.is_trial = is_trial;
     this.active_package_member = this.active_package_member;
     this.expired_package_member = expired_package_member;
     this.created_at = created_at;
@@ -68,6 +80,10 @@ export class PackageResponse {
       entity.discount_type,
       Number(entity.final_price),
       entity.status,
+      entity.typePackage,
+      entity.instructorLevel,
+      entity.description,
+      entity.is_trial,
       entity.active_package_member,
       entity.expired_package_member,
       entity.created_at,
@@ -92,8 +108,11 @@ export class PackageResponse {
       discount_type: this.discount_type,
       final_price: this.final_price,
       status: this.status,
+      instructor_level: this.instructorLevel,
       active_package_member: this.active_package_member,
       expired_package_member: this.expired_package_member,
+      typePackage: this.typePackage,
+      description: this.description,
       createdAt: this.created_at,
       updatedAt: this.updated_at,
     };
@@ -112,6 +131,10 @@ export class PackageResponse {
       pkg.discount_type,
       pkg.final_price,
       pkg.status,
+      pkg.instructorLevel,
+      pkg.typePackage,
+      pkg.description,
+      pkg.is_trial,
       pkg.activePackageMember,
       pkg.expiredPackageMember,
       pkg.createdAt,
@@ -127,9 +150,13 @@ export interface MemberPackageResponse {
   total_credit: number;
   price: number;
   discount: number;
-  discount_type: 'PERCENT' | 'NOMINAL'  ;
+  discount_type: 'PERCENT' | 'NOMINAL';
   final_price: number;
   remaining_credit: number;
   expired_at: Date;
+  is_trial: boolean | null;
   status: 'ACTIVE' | 'EXPIRED';
+  instructorLevel: string;
+  typePackage: string;
+  description: string | null;
 }
