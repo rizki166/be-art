@@ -277,7 +277,7 @@ export class PaymentService {
       merchantOrderId: `MPODD-${savedPayment.id}`,
       productDetails: pkg.name,
       expiryPeriod: 15,
-      mode: 'production',
+      mode: 'prod',
       firstName: user.name || 'Customer',
       lastName: '',
       email: dto.email,
