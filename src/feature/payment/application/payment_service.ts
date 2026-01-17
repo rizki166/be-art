@@ -279,9 +279,7 @@ export class PaymentService {
       productDetails: pkg.name,
       expiryPeriod: 15,
       mode:
-        this.configService.get<string>('ENV') === 'production'
-          ? 'production'
-          : 'sandbox',
+        this.configService.get<string>('ENV') === 'prod' ? 'prod' : 'sandbox',
       firstName: user.name || 'Customer',
       lastName: '',
       email: dto.email,
@@ -479,20 +477,20 @@ export class PaymentService {
   //   const payments = await this.paymentRepository.markCompletedBefore();
   //   const now = new Date();
 
-  //   // for (const payment of payments) {
-  //   //   if (payment.status === 'pending') {
-  //   //     const createdAt = new Date(payment.created_at);
-  //   //     const diffMinutes = (now.getTime() - createdAt.getTime()) / 1000 / 60;
+  //   for (const payment of payments) {
+  //     if (payment.status === 'pending') {
+  //       const createdAt = new Date(payment.created_at);
+  //       const diffMinutes = (now.getTime() - createdAt.getTime()) / 1000 / 60;
 
-  //   //     if (diffMinutes > 30) {
-  //   //       payment.status = 'failed';
-  //   //       await this.paymentRepository.save(payment);
-  //   //       this.logger.log(
-  //   //         `Payment ${payment.transaction_id} expired and marked as failed`,
-  //   //       );
-  //   //     }
-  //   //   }
-  //   // }
+  //       if (diffMinutes > 30) {
+  //         payment.status = 'failed';
+  //         await this.paymentRepository.save(payment);
+  //         this.logger.log(
+  //           `Payment ${payment.transaction_id} expired and marked as failed`,
+  //         );
+  //       }
+  //     }
+  //   }
   // }
 
   // @Cron(CronExpression.EVERY_5_MINUTES)
