@@ -271,18 +271,21 @@ export class PaymentService {
     const savedPayment = await this.paymentRepository.save(payment);
 
     const payload = {
-      paymentRepositoryId: this.configService.get('PAYMENT_REPO_ID'),
+      paymentRepositoryId: this.configService.get<string>('PAYMENT_REPO_ID'),
+      merchantCode: this.configService.get<string>('PAYMENT_REPO_ID'),
       paymentAmount: savedPayment.amount,
       paymentMethod: dto.payment_method,
       merchantOrderId: `MPODD-${savedPayment.id}`,
       productDetails: pkg.name,
       expiryPeriod: 15,
-      mode: 'prod',
+      mode:
+        this.configService.get<string>('ENV') === 'prod' ? 'prod' : 'sandbox',
       firstName: user.name || 'Customer',
       lastName: '',
       email: dto.email,
-      phone: dto.phone_number,
-      returnUrl: `${this.configService.get('APP_URL')}`,
+      phoneNumber: dto.phone_number,
+      callbackUrl: this.configService.get<string>('APP_URL'),
+      returnUrl: this.configService.get<string>('RETURN_URL'),
     };
 
     const res = await axios.post(
@@ -474,20 +477,20 @@ export class PaymentService {
   //   const payments = await this.paymentRepository.markCompletedBefore();
   //   const now = new Date();
 
-  //   // for (const payment of payments) {
-  //   //   if (payment.status === 'pending') {
-  //   //     const createdAt = new Date(payment.created_at);
-  //   //     const diffMinutes = (now.getTime() - createdAt.getTime()) / 1000 / 60;
+  //   for (const payment of payments) {
+  //     if (payment.status === 'pending') {
+  //       const createdAt = new Date(payment.created_at);
+  //       const diffMinutes = (now.getTime() - createdAt.getTime()) / 1000 / 60;
 
-  //   //     if (diffMinutes > 30) {
-  //   //       payment.status = 'failed';
-  //   //       await this.paymentRepository.save(payment);
-  //   //       this.logger.log(
-  //   //         `Payment ${payment.transaction_id} expired and marked as failed`,
-  //   //       );
-  //   //     }
-  //   //   }
-  //   // }
+  //       if (diffMinutes > 30) {
+  //         payment.status = 'failed';
+  //         await this.paymentRepository.save(payment);
+  //         this.logger.log(
+  //           `Payment ${payment.transaction_id} expired and marked as failed`,
+  //         );
+  //       }
+  //     }
+  //   }
   // }
 
   // @Cron(CronExpression.EVERY_5_MINUTES)

@@ -15,6 +15,6 @@ export interface PaymentRepository {
   findAllWithPackage(): Promise<PaymentEntity[]>;
   totalspentByUser(userId: number): Promise<number>;
   findSuccessfulTrialByUser(userId: number): Promise<PaymentEntity | null>;
-  markCompletedBefore(): Promise<void>;
+  // markCompletedBefore(): Promise<void>;
 
 }

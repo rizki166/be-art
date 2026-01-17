@@ -104,13 +104,13 @@ export class PaymentRepositoryImpl implements PaymentRepository {
     });
   }
 
-  async markCompletedBefore(): Promise<void> {
-    await this.repo
-      .createQueryBuilder()
-      .update(PaymentEntity)
-      .set({ status: 'success' })
-      .where('status = :status', { status: 'pending' })
-      .andWhere('created_at < :date', { date: new Date() })
-      .execute();
-  }
+    // async markCompletedBefore(): Promise<void> {
+    //   await this.repo
+    //     .createQueryBuilder()
+    //     .update(PaymentEntity)
+    //     .set({ status: 'success' })
+    //     .where('status = :status', { status: 'pending' })
+    //     .andWhere('created_at < :date', { date: new Date() })
+    //     .execute();
+    // }
 }
