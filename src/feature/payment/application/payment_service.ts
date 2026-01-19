@@ -150,8 +150,7 @@ export class PaymentService {
       productDetails: pkg.name,
       expiryPeriod: 15,
 
-      // mode:
-      //   this.configService.get<string>('ENV') === 'prod' ? 'prod' : 'sandbox',
+      // mode:this.configService.get<string>('ENV') === 'prod' ? 'prod' : 'sandbox',
 
       email: dto.email,
       phoneNumber: dto.phone_number,
@@ -159,6 +158,7 @@ export class PaymentService {
       returnUrl: `${frontendBaseUrl}/payment/success?merchantOrderId=${merchantOrderId}`,
     };
 
+    console.log(payload);
     if (isCreditCard) {
       payload.firstName = dto.name_in_card;
       payload.lastName = '';
