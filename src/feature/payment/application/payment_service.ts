@@ -110,10 +110,6 @@ export class PaymentService {
     },
     req: any,
   ) {
-    this.logger.log('=== START createPaymentDuitkuByAdmin ===');
-
-    this.logger.log({ adminId, dto });
-
     const admin = await this.userRepository.findById(adminId);
     if (!admin) {
       this.logger.error('Admin not found', { adminId });
@@ -134,12 +130,6 @@ export class PaymentService {
       throw new NotFoundException('Package not found');
     }
 
-    this.logger.log({
-      admin: admin.id,
-      targetUser: targetUser.id,
-      package: { id: pkg.id, name: pkg.name, price: pkg.final_price },
-    });
-
     await this.validateTrialPackage(targetUser.id, pkg);
 
     const payment = this.paymentRepository.create({
@@ -155,28 +145,12 @@ export class PaymentService {
       created_by_admin: adminId,
     });
 
-    this.logger.log('Payment entity (before save)', payment);
-
     const { backendBaseUrl, frontendBaseUrl } = this.buildBaseUrls(req);
-
-    this.logger.log({
-      backendBaseUrl,
-      frontendBaseUrl,
-      ENV: this.configService.get<string>('ENV'),
-      PAYMENT_BASE_URL: this.configService.get<string>('PAYMENT_BASE_URL'),
-    });
 
     const isCreditCard =
       dto.payment_method === 'credit_card' || dto.payment_method === 'VC';
 
-    this.logger.log({ isCreditCard });
-
     const savedPayment = await this.paymentRepository.save(payment);
-
-    this.logger.log('Payment saved', {
-      payment_id: savedPayment.id,
-      status: savedPayment.status,
-    });
 
     const merchantOrderId = `MPODD-${savedPayment.id}`;
 
@@ -204,9 +178,7 @@ export class PaymentService {
       payload.lastName = '';
     }
 
-    this.logger.log('Duitku payload', payload);
-
-    let res;
+      let res;
     try {
       res = await axios.post(
         `${this.configService.get<string>('PAYMENT_BASE_URL')}/api/order/create`,
@@ -226,27 +198,21 @@ export class PaymentService {
       throw error;
     }
 
-    this.logger.log('Duitku raw response', res.data);
-
+   
     const result = res.data?.data?.result;
     if (!result) {
       this.logger.error('Invalid Duitku response format', res.data);
       throw new Error('Invalid Duitku response');
     }
 
-    this.logger.log('Duitku result parsed', result);
-
+   
     savedPayment.va_number = result.vaNumber || null;
     savedPayment.payment_url = result.paymentUrl || null;
     savedPayment.qr_string = result.qrString || null;
 
     await this.paymentRepository.save(savedPayment);
 
-    this.logger.log('Payment updated after Duitku', {
-      payment_id: savedPayment.id,
-      va_number: savedPayment.va_number,
-      payment_url: savedPayment.payment_url,
-    });
+
 
     const response = {
       payment_id: savedPayment.id,
@@ -257,10 +223,6 @@ export class PaymentService {
       payment_url: result.paymentUrl,
       status: savedPayment.status,
     };
-
-    this.logger.log('Final response to FE', response);
-    this.logger.log('=== END createPaymentDuitkuByAdmin ===');
-
     return response;
   }
 
@@ -366,25 +328,25 @@ export class PaymentService {
       status: 'pending',
     });
 
+    const { backendBaseUrl, frontendBaseUrl } = this.buildBaseUrls(req);
+
     const isCreditCard =
       dto.payment_method === 'credit_card' || dto.payment_method === 'VC';
 
-    const { backendBaseUrl, frontendBaseUrl } = this.buildBaseUrls(req);
-
     const savedPayment = await this.paymentRepository.save(payment);
     const merchantOrderId = `MPODD-${savedPayment.id}`;
+    const env = this.configService.get<string>('ENV');
+    const mode = env === 'prod' || env === 'production' ? 'prod' : 'sandbox';
 
     const payload: any = {
       merchantCode: this.configService.get<string>('PAYMENT_REPO_ID'),
       paymentAmount: savedPayment.amount,
       paymentMethod: isCreditCard ? 'VC' : dto.payment_method,
       merchantOrderId,
+      paymentRepositoryId: this.configService.get<string>('PAYMENT_REPO_ID'),
       productDetails: pkg.name,
       expiryPeriod: 15,
-
-      mode:
-        this.configService.get<string>('ENV') === 'prod' ? 'prod' : 'sandbox',
-
+      mode,
       email: dto.email,
       phoneNumber: dto.phone_number,
       callbackUrl: `${backendBaseUrl}/api/payment/callback/duitku`,
