@@ -180,8 +180,9 @@ export class PaymentService {
 
     const merchantOrderId = `MPODD-${savedPayment.id}`;
 
-    const mode =
-      this.configService.get<string>('ENV') === 'prod' ? 'prod' : 'sandbox';
+    const env = this.configService.get<string>('ENV');
+
+    const mode = env === 'prod' || env === 'production' ? 'prod' : 'sandbox';
 
     const payload: any = {
       merchantCode: this.configService.get<string>('PAYMENT_REPO_ID'),
