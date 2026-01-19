@@ -56,6 +56,25 @@ export class PaymentService {
     private readonly creditActivityRepository: CreditActivityRepository,
   ) {}
 
+  private buildBaseUrls(req: any) {
+    const protocol =
+      req.headers['x-forwarded-proto'] || req.protocol || 'https';
+
+    const host = req.headers['x-forwarded-host'] || req.get?.('host');
+
+    const backendBaseUrl = `${protocol}://${host}`;
+
+    const frontendBaseUrl =
+      req.headers.origin ||
+      req.headers.referer?.split('/').slice(0, 3).join('/') ||
+      backendBaseUrl;
+
+    return {
+      backendBaseUrl,
+      frontendBaseUrl,
+    };
+  }
+
   private async validateTrialPackage(userId: number, pkg: PackageEntity) {
     if (!pkg.is_trial) return;
 
@@ -89,6 +108,7 @@ export class PaymentService {
       phone_number: string;
       name_in_card: string;
     },
+    req: any,
   ) {
     const admin = await this.userRepository.findById(adminId);
     if (!admin) throw new NotFoundException('Admin not found');
@@ -113,6 +133,8 @@ export class PaymentService {
       created_by_admin: adminId,
     });
 
+    const { backendBaseUrl, frontendBaseUrl } = this.buildBaseUrls(req);
+
     const isCreditCard =
       dto.payment_method === 'credit_card' || dto.payment_method === 'VC';
 
@@ -133,8 +155,8 @@ export class PaymentService {
 
       email: dto.email,
       phoneNumber: dto.phone_number,
-      callbackUrl: `${this.configService.get<string>('APP_URL')}/api/payment/callback/duitku`,
-      returnUrl: this.configService.get<string>('RETURN_URL'),
+      callbackUrl: `${backendBaseUrl}/api/payment/callback/duitku`,
+      returnUrl: `${frontendBaseUrl}/payment/success?merchantOrderId=${merchantOrderId}`,
     };
 
     if (isCreditCard) {
@@ -254,7 +276,7 @@ export class PaymentService {
     };
   }
 
-  async createPaymentDuitku(userId: number, dto: any) {
+  async createPaymentDuitku(userId: number, dto: any, req: any) {
     const user = await this.userRepository.findById(userId);
     if (!user) throw new NotFoundException('User not found');
 
@@ -275,25 +297,35 @@ export class PaymentService {
       status: 'pending',
     });
 
-    const savedPayment = await this.paymentRepository.save(payment);
+    const isCreditCard =
+      dto.payment_method === 'credit_card' || dto.payment_method === 'VC';
 
-    const payload = {
-      paymentRepositoryId: this.configService.get<string>('PAYMENT_REPO_ID'),
+    const { backendBaseUrl, frontendBaseUrl } = this.buildBaseUrls(req);
+
+    const savedPayment = await this.paymentRepository.save(payment);
+    const merchantOrderId = `MPODD-${savedPayment.id}`;
+
+    const payload: any = {
       merchantCode: this.configService.get<string>('PAYMENT_REPO_ID'),
       paymentAmount: savedPayment.amount,
-      paymentMethod: dto.payment_method,
-      merchantOrderId: `MPODD-${savedPayment.id}`,
+      paymentMethod: isCreditCard ? 'VC' : dto.payment_method,
+      merchantOrderId,
       productDetails: pkg.name,
       expiryPeriod: 15,
+
       mode:
         this.configService.get<string>('ENV') === 'prod' ? 'prod' : 'sandbox',
-      firstName: user.name || 'Customer',
-      lastName: '',
+
       email: dto.email,
       phoneNumber: dto.phone_number,
-      callbackUrl: this.configService.get<string>('APP_URL'),
-      returnUrl: this.configService.get<string>('RETURN_URL'),
+      callbackUrl: `${backendBaseUrl}/api/payment/callback/duitku`,
+      returnUrl: `${frontendBaseUrl}/payment/success?merchantOrderId=${merchantOrderId}`,
     };
+
+    if (isCreditCard) {
+      payload.firstName = dto.name_in_card;
+      payload.lastName = '';
+    }
 
     const res = await axios.post(
       `${this.configService.get<string>('PAYMENT_BASE_URL')}/api/order/create`,
