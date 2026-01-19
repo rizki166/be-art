@@ -113,27 +113,34 @@ export class PaymentService {
       created_by_admin: adminId,
     });
 
+    const isCreditCard =
+      dto.payment_method === 'credit_card' || dto.payment_method === 'VC';
+
     const savedPayment = await this.paymentRepository.save(payment);
 
-    const payload = {
-      paymentRepositoryId: this.configService.get<string>('PAYMENT_REPO_ID'),
+    const merchantOrderId = `MPODD-${savedPayment.id}`;
+
+    const payload: any = {
       merchantCode: this.configService.get<string>('PAYMENT_REPO_ID'),
       paymentAmount: savedPayment.amount,
-      paymentMethod: dto.payment_method,
-      merchantOrderId: `MPODD-${savedPayment.id}`,
+      paymentMethod: isCreditCard ? 'VC' : dto.payment_method,
+      merchantOrderId,
       productDetails: pkg.name,
       expiryPeriod: 15,
+
       mode:
-        this.configService.get<string>('ENV') === 'production'
-          ? 'production'
-          : 'sandbox',
-      firstName: dto.name_in_card,
-      lastName: '',
+        this.configService.get<string>('ENV') === 'prod' ? 'prod' : 'sandbox',
+
       email: dto.email,
       phoneNumber: dto.phone_number,
-      callbackUrl: this.configService.get<string>('APP_URL'),
+      callbackUrl: `${this.configService.get<string>('APP_URL')}/api/payment/callback/duitku`,
       returnUrl: this.configService.get<string>('RETURN_URL'),
     };
+
+    if (isCreditCard) {
+      payload.firstName = dto.name_in_card;
+      payload.lastName = '';
+    }
 
     const res = await axios.post(
       `${this.configService.get<string>('PAYMENT_BASE_URL')}/api/order/create`,
