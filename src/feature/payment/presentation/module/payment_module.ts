@@ -8,7 +8,7 @@ import { PaymentRepositoryImpl } from '../../infrastructure/persitance/payment_r
 import { PackageModule } from 'src/feature/package/presentation/module/package_module';
 import { CreditModule } from 'src/feature/credits/presentation/module/credits_module';
 import { UserModule } from 'src/feature/auth/presentation/module/user_module';
-import { PaymentCronService } from '../../application/payment_cron';
+// import { PaymentCronService } from '../../application/payment_cron';
 
 @Module({
   imports: [
@@ -21,7 +21,7 @@ import { PaymentCronService } from '../../application/payment_cron';
   controllers: [PaymentController],
   providers: [
     PaymentService,
-    PaymentCronService,
+    // PaymentCronService,
     {
       provide: PAYMENT_REPOSITORY,
       useClass: PaymentRepositoryImpl,
