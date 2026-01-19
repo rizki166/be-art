@@ -110,16 +110,38 @@ export class PaymentService {
     },
     req: any,
   ) {
+    this.logger.log('=== START createPaymentDuitkuByAdmin ===');
+
+    this.logger.log({ adminId, dto });
+
     const admin = await this.userRepository.findById(adminId);
-    if (!admin) throw new NotFoundException('Admin not found');
+    if (!admin) {
+      this.logger.error('Admin not found', { adminId });
+      throw new NotFoundException('Admin not found');
+    }
 
     const targetUser = await this.userRepository.findById(dto.target_user_id);
-    if (!targetUser) throw new NotFoundException('Target user not found');
+    if (!targetUser) {
+      this.logger.error('Target user not found', {
+        target_user_id: dto.target_user_id,
+      });
+      throw new NotFoundException('Target user not found');
+    }
 
     const pkg = await this.packageRepository.findById(dto.package_id);
-    if (!pkg) throw new NotFoundException('Package not found');
+    if (!pkg) {
+      this.logger.error('Package not found', { package_id: dto.package_id });
+      throw new NotFoundException('Package not found');
+    }
+
+    this.logger.log({
+      admin: admin.id,
+      targetUser: targetUser.id,
+      package: { id: pkg.id, name: pkg.name, price: pkg.final_price },
+    });
 
     await this.validateTrialPackage(targetUser.id, pkg);
+
     const payment = this.paymentRepository.create({
       transaction_id: `TRX-${Date.now()}`,
       user_id: targetUser.id,
@@ -133,14 +155,33 @@ export class PaymentService {
       created_by_admin: adminId,
     });
 
+    this.logger.log('Payment entity (before save)', payment);
+
     const { backendBaseUrl, frontendBaseUrl } = this.buildBaseUrls(req);
+
+    this.logger.log({
+      backendBaseUrl,
+      frontendBaseUrl,
+      ENV: this.configService.get<string>('ENV'),
+      PAYMENT_BASE_URL: this.configService.get<string>('PAYMENT_BASE_URL'),
+    });
 
     const isCreditCard =
       dto.payment_method === 'credit_card' || dto.payment_method === 'VC';
 
+    this.logger.log({ isCreditCard });
+
     const savedPayment = await this.paymentRepository.save(payment);
 
+    this.logger.log('Payment saved', {
+      payment_id: savedPayment.id,
+      status: savedPayment.status,
+    });
+
     const merchantOrderId = `MPODD-${savedPayment.id}`;
+
+    const mode =
+      this.configService.get<string>('ENV') === 'prod' ? 'prod' : 'sandbox';
 
     const payload: any = {
       merchantCode: this.configService.get<string>('PAYMENT_REPO_ID'),
@@ -149,34 +190,49 @@ export class PaymentService {
       merchantOrderId,
       productDetails: pkg.name,
       expiryPeriod: 15,
-
-      // mode:this.configService.get<string>('ENV') === 'prod' ? 'prod' : 'sandbox',
-
+      mode,
       email: dto.email,
       phoneNumber: dto.phone_number,
       callbackUrl: `${backendBaseUrl}/api/payment/callback/duitku`,
       returnUrl: `${frontendBaseUrl}/payment/success?merchantOrderId=${merchantOrderId}`,
     };
 
-    console.log(payload);
     if (isCreditCard) {
       payload.firstName = dto.name_in_card;
       payload.lastName = '';
     }
 
-    const res = await axios.post(
-      `${this.configService.get<string>('PAYMENT_BASE_URL')}/api/order/create`,
-      payload,
-      {
-        headers: {
-          Token: this.configService.get<string>('PAYMENT_TOKEN'),
-          'Content-Type': 'application/json',
+    this.logger.log('Duitku payload', payload);
+
+    let res;
+    try {
+      res = await axios.post(
+        `${this.configService.get<string>('PAYMENT_BASE_URL')}/api/order/create`,
+        payload,
+        {
+          headers: {
+            Token: this.configService.get<string>('PAYMENT_TOKEN'),
+            'Content-Type': 'application/json',
+          },
         },
-      },
-    );
+      );
+    } catch (error) {
+      this.logger.error('Duitku request failed', {
+        message: error.message,
+        response: error.response?.data,
+      });
+      throw error;
+    }
+
+    this.logger.log('Duitku raw response', res.data);
 
     const result = res.data?.data?.result;
-    if (!result) throw new Error('Invalid Duitku response');
+    if (!result) {
+      this.logger.error('Invalid Duitku response format', res.data);
+      throw new Error('Invalid Duitku response');
+    }
+
+    this.logger.log('Duitku result parsed', result);
 
     savedPayment.va_number = result.vaNumber || null;
     savedPayment.payment_url = result.paymentUrl || null;
@@ -184,7 +240,13 @@ export class PaymentService {
 
     await this.paymentRepository.save(savedPayment);
 
-    return {
+    this.logger.log('Payment updated after Duitku', {
+      payment_id: savedPayment.id,
+      va_number: savedPayment.va_number,
+      payment_url: savedPayment.payment_url,
+    });
+
+    const response = {
       payment_id: savedPayment.id,
       transaction_id: savedPayment.transaction_id,
       amount: savedPayment.amount,
@@ -193,6 +255,11 @@ export class PaymentService {
       payment_url: result.paymentUrl,
       status: savedPayment.status,
     };
+
+    this.logger.log('Final response to FE', response);
+    this.logger.log('=== END createPaymentDuitkuByAdmin ===');
+
+    return response;
   }
 
   async createPaymentManualByAdmin(
