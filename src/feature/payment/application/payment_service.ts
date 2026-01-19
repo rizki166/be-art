@@ -150,8 +150,8 @@ export class PaymentService {
       productDetails: pkg.name,
       expiryPeriod: 15,
 
-      mode:
-        this.configService.get<string>('ENV') === 'prod' ? 'prod' : 'sandbox',
+      // mode:
+      //   this.configService.get<string>('ENV') === 'prod' ? 'prod' : 'sandbox',
 
       email: dto.email,
       phoneNumber: dto.phone_number,
