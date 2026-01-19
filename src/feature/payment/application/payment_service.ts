@@ -178,7 +178,7 @@ export class PaymentService {
       status: savedPayment.status,
     });
 
-    const paymentRepositoryId = `MPODD-${savedPayment.id}`;
+    const merchantOrderId = `MPODD-${savedPayment.id}`;
 
     const env = this.configService.get<string>('ENV');
 
@@ -188,14 +188,15 @@ export class PaymentService {
       merchantCode: this.configService.get<string>('PAYMENT_REPO_ID'),
       paymentAmount: savedPayment.amount,
       paymentMethod: isCreditCard ? 'VC' : dto.payment_method,
-      paymentRepositoryId,
+      merchantOrderId,
+      paymentRepositoryId: this.configService.get<string>('PAYMENT_REPO_ID'),
       productDetails: pkg.name,
       expiryPeriod: 15,
       mode,
       email: dto.email,
       phoneNumber: dto.phone_number,
       callbackUrl: `${backendBaseUrl}/api/payment/callback/duitku`,
-      returnUrl: `${frontendBaseUrl}/payment/success?merchantOrderId=${paymentRepositoryId}`,
+      returnUrl: `${frontendBaseUrl}/payment/success?merchantOrderId=${merchantOrderId}`,
     };
 
     if (isCreditCard) {
@@ -427,7 +428,7 @@ export class PaymentService {
   }
 
   async callback(payload: any) {
-    const rawOrderId = payload.paymentRepositoryId;
+    const rawOrderId = payload.merchantOrderId;
 
     if (!rawOrderId) {
       return { status: false };
