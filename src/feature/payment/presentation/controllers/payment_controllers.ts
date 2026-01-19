@@ -45,11 +45,11 @@ export class PaymentController {
     };
   }
 
-  @Post('admin/duitku')
-  @UseGuards(AuthGuard, AdminGuard)
-  async createPaymentDuitkuByAdmin(@Req() req, @Body() body) {
-    return this.paymentService.createPaymentDuitkuByAdmin(req.user.id, body);
-  }
+    @Post('admin/duitku')
+    @UseGuards(AuthGuard, AdminGuard)
+    async createPaymentDuitkuByAdmin(@Req() req, @Body() body,) {
+      return this.paymentService.createPaymentDuitkuByAdmin(req.user.id, body,req);
+    }
 
   @Post('admin/payment')
   @UseGuards(AuthGuard, AdminGuard)
@@ -64,7 +64,7 @@ export class PaymentController {
     @Body() dto: CreatePaymentRequest,
   ) {
     const userId = req.user.id;
-    const data = await this.paymentService.createPaymentDuitku(userId, dto);
+    const data = await this.paymentService.createPaymentDuitku(userId, dto,req);
 
     return {
       status: true,
