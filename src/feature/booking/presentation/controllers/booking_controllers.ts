@@ -88,4 +88,9 @@ export class BookingClassController {
       dto.reason,
     );
   }
+
+  @Get(':id')
+  getBookingIds(@Req() req, @Param('id') id: number) {
+    return this.bookingClassService.getBookingId(id);
+  }
 }

@@ -92,8 +92,7 @@ export class PackageEntity {
   credits: CreditEntity[];
 
   @Column({ type: 'boolean', default: false })
-is_trial: boolean;
-
+  is_trial: boolean;
 
   @ManyToMany(() => ClassEntityPackage, (cls) => cls.packages)
   @JoinTable({ name: 'package_class' })

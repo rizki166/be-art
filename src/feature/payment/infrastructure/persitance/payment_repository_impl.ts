@@ -91,26 +91,25 @@ export class PaymentRepositoryImpl implements PaymentRepository {
   }
   async findSuccessfulTrialByUser(
     userId: number,
+    packageId: number,
   ): Promise<PaymentEntity | null> {
-    return this.repo.findOne({
-      where: {
-        user_id: userId,
-        status: 'success',
-        package: {
-          is_trial: true,
-        },
-      },
-      relations: ['package'],
-    });
+    return this.repo
+      .createQueryBuilder('p')
+      .innerJoin('p.package', 'pkg')
+      .where('p.user_id = :userId', { userId })
+      .andWhere('p.package_id = :packageId', { packageId })
+      .andWhere('p.status = :status', { status: 'success' })
+      .andWhere('pkg.is_trial = true')
+      .getOne();
   }
 
-    // async markCompletedBefore(): Promise<void> {
-    //   await this.repo
-    //     .createQueryBuilder()
-    //     .update(PaymentEntity)
-    //     .set({ status: 'success' })
-    //     .where('status = :status', { status: 'pending' })
-    //     .andWhere('created_at < :date', { date: new Date() })
-    //     .execute();
-    // }
+  // async markCompletedBefore(): Promise<void> {
+  //   await this.repo
+  //     .createQueryBuilder()
+  //     .update(PaymentEntity)
+  //     .set({ status: 'success' })
+  //     .where('status = :status', { status: 'pending' })
+  //     .andWhere('created_at < :date', { date: new Date() })
+  //     .execute();
+  // }
 }
