@@ -94,9 +94,6 @@ export class PackageEntity {
   @Column({ type: 'boolean', default: false })
   is_trial: boolean;
 
-  @Column({ type: 'boolean', default: false })
-  is_unlimited: boolean;
-
   @ManyToMany(() => ClassEntityPackage, (cls) => cls.packages)
   @JoinTable({ name: 'package_class' })
   allowedClasses: ClassEntityPackage[];
