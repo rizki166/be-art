@@ -76,15 +76,21 @@ export class PaymentService {
   }
 
   private async validateTrialPackage(userId: number, pkg: PackageEntity) {
-    if (!pkg.is_trial) return;
+  if (!pkg.is_trial) return;
 
-    const usedTrial =
-      await this.paymentRepository.findSuccessfulTrialByUser(userId);
+  const usedTrial =
+    await this.paymentRepository.findSuccessfulTrialByUser(
+      userId,
+      pkg.id,
+    );
 
-    if (usedTrial) {
-      throw new ConflictException('Trial package hanya bisa dibeli 1 kali ');
-    }
+  if (usedTrial) {
+    throw new ConflictException(
+      'Trial package ini hanya bisa dibeli 1 kali'
+    );
   }
+}
+
 
   async findAll(): Promise<PaymentEntity[]> {
     return this.paymentRepository.findAll();
