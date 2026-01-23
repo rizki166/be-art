@@ -9,7 +9,11 @@ import {
   ArrayUnique,
   IsBoolean,
 } from 'class-validator';
-import { DiscountType, PackageStatus } from '../entities/package_entity';
+import {
+  CreditScheme,
+  DiscountType,
+  PackageStatus,
+} from '../entities/package_entity';
 
 export class PackageRequest {
   @IsString()
@@ -62,4 +66,8 @@ export class PackageRequest {
   @IsBoolean()
   @IsOptional()
   is_trial?: boolean;
+
+  @IsEnum(CreditScheme)
+  @IsOptional()
+  creditScheme?: CreditScheme;
 }
