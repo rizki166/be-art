@@ -30,7 +30,11 @@ import {
 } from 'src/feature/credits/domain/repository/credit_activity_repository';
 import { CreditService } from 'src/feature/credits/application/credit_service';
 import { BookingRescheduleHistoryEntity } from '../domain/model/entities/reschedule_history';
-import { PACKAGE_REPOSITORY, PackageRepository } from 'src/feature/package/domain/repository/package_repository';
+import {
+  PACKAGE_REPOSITORY,
+  PackageRepository,
+} from 'src/feature/package/domain/repository/package_repository';
+import { CreditScheme } from 'src/feature/package/domain/model/entities/package_entity';
 
 @Injectable()
 export class BookingClassService {
@@ -448,6 +452,7 @@ export class BookingClassService {
       const credits = await manager.find(CreditEntity, {
         where: { user_id: userId },
         order: { expired_at: 'ASC', created_at: 'ASC' },
+        relations: ['package'],
       });
 
       if (!credits.length) {
@@ -465,8 +470,31 @@ export class BookingClassService {
       await manager.save(ClassEntity, booking.class);
 
       let remainingRefund = creditToRefund;
+
       for (const credit of credits) {
         if (remainingRefund <= 0) break;
+
+        if (credit.package?.creditScheme === CreditScheme.UNLIMITED) {
+          const refundable = credit.remaining_credit === 0 ? 1 : 0;
+
+          if (refundable > 0) {
+            credit.remaining_credit += refundable;
+            remainingRefund -= refundable;
+
+            await manager.save(CreditEntity, credit);
+
+            await manager.save(CreditActivityEntity, {
+              activity_type: 'REFUND',
+              credit_change: refundable,
+              credit: credit,
+              user: booking.user,
+              booking: booking,
+              created_at: new Date(),
+            });
+          }
+
+          continue;
+        }
 
         const refundable = credit.total_credit - credit.remaining_credit;
         if (refundable <= 0) continue;
@@ -474,6 +502,7 @@ export class BookingClassService {
         const refund = Math.min(refundable, remainingRefund);
         credit.remaining_credit += refund;
         remainingRefund -= refund;
+
         await manager.save(CreditEntity, credit);
 
         await manager.save(CreditActivityEntity, {
