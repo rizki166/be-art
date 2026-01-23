@@ -15,6 +15,9 @@ export class BookingClassRepositoryImpl implements BookingClassRepository {
   findAll(): Promise<BookingClassEntity[]> {
     return this.repo.find({
       relations: ['user', 'class'],
+      order: {
+        created_at: 'DESC', 
+      },
     });
   }
 
