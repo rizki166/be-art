@@ -27,7 +27,10 @@ import {
 import { CreditActivityEntity } from 'src/feature/credits/domain/model/entities/credits_activity';
 import { DataSource, In } from 'typeorm';
 import { CreditEntity } from 'src/feature/credits/domain/model/entities/credits_entity';
-import { PackageEntity } from 'src/feature/package/domain/model/entities/package_entity';
+import {
+  CreditScheme,
+  PackageEntity,
+} from 'src/feature/package/domain/model/entities/package_entity';
 import axios from 'axios';
 import { InvoiceEntity } from 'src/feature/invoice/domain/model/entities/invoice_entity';
 import { UserRepository } from 'src/feature/auth/domain/repository/user_repository';
@@ -76,21 +79,17 @@ export class PaymentService {
   }
 
   private async validateTrialPackage(userId: number, pkg: PackageEntity) {
-  if (!pkg.is_trial) return;
+    if (!pkg.is_trial) return;
 
-  const usedTrial =
-    await this.paymentRepository.findSuccessfulTrialByUser(
+    const usedTrial = await this.paymentRepository.findSuccessfulTrialByUser(
       userId,
       pkg.id,
     );
 
-  if (usedTrial) {
-    throw new ConflictException(
-      'Trial package ini hanya bisa dibeli 1 kali'
-    );
+    if (usedTrial) {
+      throw new ConflictException('Trial package ini hanya bisa dibeli 1 kali');
+    }
   }
-}
-
 
   async findAll(): Promise<PaymentEntity[]> {
     return this.paymentRepository.findAll();
@@ -184,7 +183,7 @@ export class PaymentService {
       payload.lastName = '';
     }
 
-      let res;
+    let res;
     try {
       res = await axios.post(
         `${this.configService.get<string>('PAYMENT_BASE_URL')}/api/order/create`,
@@ -204,21 +203,17 @@ export class PaymentService {
       throw error;
     }
 
-   
     const result = res.data?.data?.result;
     if (!result) {
       this.logger.error('Invalid Duitku response format', res.data);
       throw new Error('Invalid Duitku response');
     }
 
-   
     savedPayment.va_number = result.vaNumber || null;
     savedPayment.payment_url = result.paymentUrl || null;
     savedPayment.qr_string = result.qrString || null;
 
     await this.paymentRepository.save(savedPayment);
-
-
 
     const response = {
       payment_id: savedPayment.id,
@@ -452,13 +447,16 @@ export class PaymentService {
 
       const expiredDate = new Date();
       expiredDate.setDate(expiredDate.getDate() + (pkg.validity || 30));
+      const isUnlimited = pkg.creditScheme === CreditScheme.UNLIMITED;
 
       const credit = queryRunner.manager.create(CreditEntity, {
         user_id: payment.user_id,
         package_id: pkg.id,
-        remaining_credit: pkg.credit,
-        total_credit: pkg.credit,
-        expired_at: expiredDate,
+        remaining_credit: isUnlimited ? 0 : pkg.credit,
+        total_credit: isUnlimited ? 0 : pkg.credit,
+        expired_at: isUnlimited ? undefined : expiredDate,
+        is_active: isUnlimited ? false : true,
+        activated_at: isUnlimited ? undefined : new Date(),
         payment_id: payment.id,
       });
 

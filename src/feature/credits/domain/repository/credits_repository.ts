@@ -25,4 +25,9 @@ export interface CreditsRepository {
     creditAmount: number,
     activityType: string,
   ): Promise<CreditEntity>;
+
+  findUnlimitedActiveCredits(): Promise<CreditEntity[]>;
+  findFirstUnlimitedInactiveByUser(
+    userId: number,
+  ): Promise<CreditEntity | null>;
 }

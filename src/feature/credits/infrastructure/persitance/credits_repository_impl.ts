@@ -1,5 +1,5 @@
 import { InjectRepository } from '@nestjs/typeorm';
-import { MoreThan, Repository } from 'typeorm';
+import { IsNull, MoreThan, Repository } from 'typeorm';
 import { CreditsRepository } from '../../domain/repository/credits_repository';
 import { CreditEntity } from '../../domain/model/entities/credits_entity';
 import { CreditsResponse } from '../../domain/model/response/credits_response';
@@ -118,10 +118,30 @@ export class CreditsRepositoryImpl implements CreditsRepository {
         expired_at: MoreThan(new Date()),
         remaining_credit: MoreThan(0),
       },
-      relations: [
-        'package',
-        'package.allowedClasses', 
-      ],
+      relations: ['package', 'package.allowedClasses'],
+    });
+  }
+
+  async findUnlimitedActiveCredits(): Promise<CreditEntity[]> {
+    return this.repo.find({
+      where: {
+        expired_at: MoreThan(new Date()),
+        remaining_credit: 0,
+      },
+      relations: ['package'],
+    });
+  }
+
+  async findFirstUnlimitedInactiveByUser(
+    userId: number,
+  ): Promise<CreditEntity | null> {
+    return this.repo.findOne({
+      where: {
+        user_id: userId,
+        is_active: false,
+        expired_at: IsNull(),
+      },
+      relations: ['package'],
     });
   }
 }
