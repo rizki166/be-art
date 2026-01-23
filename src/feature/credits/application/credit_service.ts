@@ -30,6 +30,7 @@ import {
 import { CreditEntity } from '../domain/model/entities/credits_entity';
 import { CreditActivityEntity } from '../domain/model/entities/credits_activity';
 import { Cron, CronExpression } from '@nestjs/schedule';
+import { CreditScheme } from 'src/feature/package/domain/model/entities/package_entity';
 
 @Injectable()
 export class CreditService {
@@ -135,7 +136,6 @@ export class CreditService {
     for (const credit of expiredCredits) {
       const expiredAmount = credit.remaining_credit;
 
-      // 🔒 SAFETY GUARD
       if (expiredAmount <= 0) continue;
 
       await this.dataSource.transaction(async (manager) => {
@@ -161,6 +161,23 @@ export class CreditService {
       this.logger.log(
         `EXPIRED | user:${credit.user.id} credit:${credit.id} amount:${expiredAmount}`,
       );
+    }
+  }
+
+  @Cron('0 0 * * *') 
+  async rechargeUnlimitedCredits() {
+    const today = new Date();
+ console.log(today)
+    const unlimitedCredits =
+      await this.CreditsRepository.findUnlimitedActiveCredits();
+
+    for (const credit of unlimitedCredits) {
+      if (credit.package.creditScheme !== CreditScheme.UNLIMITED) continue;
+
+      if (credit.remaining_credit >= 1) continue;
+
+      credit.remaining_credit = 1;
+      await this.CreditsRepository.save(credit);
     }
   }
 
@@ -201,8 +218,6 @@ export class CreditService {
 
     const credits =
       await this.CreditsRepository.findActiveCreditsByUsers(userId);
-
-
 
     const packagesMap = new Map<number, any>();
 

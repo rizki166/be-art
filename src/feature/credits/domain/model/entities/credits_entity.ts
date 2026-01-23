@@ -26,7 +26,7 @@ export class CreditEntity {
   time_ago: Date;
 
   @Column({ type: 'int', default: 0 })
-  expired_credit: number; 
+  expired_credit: number;
 
   @Column({ type: 'timestamp', nullable: true })
   expired_at: Date;
@@ -37,6 +37,15 @@ export class CreditEntity {
 
   @Column()
   user_id: number;
+
+  @Column({ default: false })
+  is_active: boolean;
+
+  @Column({
+    type: 'timestamp',
+    nullable: true,
+  })
+  activated_at: Date | null;
 
   @ManyToOne(() => PackageEntity, { onDelete: 'SET NULL' })
   @JoinColumn({ name: 'package_id' })

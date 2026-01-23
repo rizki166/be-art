@@ -142,6 +142,7 @@ export class PackageRepositoryImpl implements PackageRepository {
         typePackage: payment.package.typePackage,
         instructorLevel: payment.package.instructorLevel,
         description: payment.package.description,
+        creditScheme: payment.package.creditScheme,
         status:
           latestExpired > now && remainingCredit > 0 ? 'ACTIVE' : 'EXPIRED',
       });

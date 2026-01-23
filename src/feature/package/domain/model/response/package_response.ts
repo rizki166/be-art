@@ -18,6 +18,7 @@ export class PackageResponse {
   description: string | null;
   typePackage: string | null;
   is_trial: boolean | null;
+  creditScheme: string | null;
   created_at: Date | null;
   updated_at: Date | null;
 
@@ -37,7 +38,7 @@ export class PackageResponse {
     typePackage: string | null,
     description: string | null,
     is_trial: boolean | null,
-
+    creditScheme: string | null,
     active_package_member: number | null,
     expired_package_member: number | null,
     created_at: Date | null,
@@ -58,6 +59,7 @@ export class PackageResponse {
     this.description = description;
     this.instructorLevel = instructorLevel;
     this.is_trial = is_trial;
+    this.creditScheme = creditScheme;
     this.active_package_member = this.active_package_member;
     this.expired_package_member = expired_package_member;
     this.created_at = created_at;
@@ -84,6 +86,7 @@ export class PackageResponse {
       entity.instructorLevel,
       entity.description,
       entity.is_trial,
+      entity.creditScheme,
       entity.active_package_member,
       entity.expired_package_member,
       entity.created_at,
@@ -113,6 +116,7 @@ export class PackageResponse {
       expired_package_member: this.expired_package_member,
       typePackage: this.typePackage,
       description: this.description,
+      creditScheme: this.creditScheme,
       createdAt: this.created_at,
       updatedAt: this.updated_at,
     };
@@ -135,6 +139,7 @@ export class PackageResponse {
       pkg.typePackage,
       pkg.description,
       pkg.is_trial,
+      pkg.creditScheme,
       pkg.activePackageMember,
       pkg.expiredPackageMember,
       pkg.createdAt,
@@ -159,4 +164,5 @@ export interface MemberPackageResponse {
   instructorLevel: string;
   typePackage: string;
   description: string | null;
+  creditScheme: string | null;
 }

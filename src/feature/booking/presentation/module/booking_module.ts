@@ -8,6 +8,7 @@ import { BookingClassService } from '../../application/booking_service';
 import { TimetablesModule } from 'src/feature/timetables/presentation/module/timetables_module';
 import { CreditModule } from 'src/feature/credits/presentation/module/credits_module';
 import { BookingRescheduleHistoryEntity } from '../../domain/model/entities/reschedule_history';
+import { PackageModule } from 'src/feature/package/presentation/module/package_module';
 // import { PackageModule } from 'src/feature/package/presentation/module/package_module';
 
 @Module({
@@ -19,6 +20,8 @@ import { BookingRescheduleHistoryEntity } from '../../domain/model/entities/resc
 
     forwardRef(() => TimetablesModule),
     CreditModule,
+    forwardRef(() => PackageModule),
+
   ],
   controllers: [BookingClassController],
   providers: [
