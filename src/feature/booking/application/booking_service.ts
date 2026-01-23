@@ -61,7 +61,6 @@ export class BookingClassService {
     userId: number,
     classId: number,
   ) {
-    // 1. CEK UNLIMITED PACKAGE YANG BELUM ACTIVE
     const creditUnlimited =
       await this.creditRepo.findFirstUnlimitedInactiveByUser(userId);
 
@@ -128,21 +127,18 @@ export class BookingClassService {
           throw new BadRequestException('Not enough credit');
         }
 
-        // Reactivate booking lama
         existingBooking.status = BookingStatus.Confirmed;
         existingBooking.is_active = true;
         existingBooking.credit_used = creditNeed;
         existingBooking.updated_at = new Date();
         savedBooking = await queryRunner.manager.save(existingBooking);
 
-        // Update kelas
         kelas.remaining_capacity -= 1;
         if (kelas.remaining_capacity === 0) {
           kelas.status = 'FULL';
         }
         await queryRunner.manager.save(ClassEntity, kelas);
 
-        // Kurangi credit
         let creditToUse = creditNeed;
         for (const credit of activeCredits) {
           if (creditToUse <= 0) break;
@@ -172,12 +168,10 @@ export class BookingClassService {
           kelas,
         };
       } else {
-        // Booking aktif / masih confirmed → double booking
         throw new BadRequestException('Already booked this class');
       }
     }
 
-    // Kalau belum pernah booking, jalankan logic lama (code lo yang sekarang)
     const activePackages =
       await this.creditService.getUserActivePackages(userId);
 
