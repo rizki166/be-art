@@ -50,6 +50,9 @@ export class UserRepositoryImpl implements UserRepository {
   async findAllUsersWithCreditsAndPayments(): Promise<UserEntity[]> {
     return this.repo.find({
       relations: ['credits', 'payments'],
+      order:{
+        createdAt:'DESC'
+      }
     });
   }
 
@@ -79,7 +82,11 @@ export class UserRepositoryImpl implements UserRepository {
   }
 
   async findAll(): Promise<UserEntity[]> {
-    return this.repo.find();
+    return this.repo.find({
+      order: {
+        createdAt : 'DESC',
+      },
+    });
   }
 
   async create(data: RegisterUserRequest): Promise<UserEntity> {

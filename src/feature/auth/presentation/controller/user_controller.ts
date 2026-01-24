@@ -29,6 +29,7 @@ export class UserController {
   }
 
   @Get('members')
+
   async getMemberData() {
     return await this.userService.findAllWithSummary();
   }
