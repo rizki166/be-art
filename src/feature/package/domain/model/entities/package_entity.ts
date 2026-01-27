@@ -23,7 +23,7 @@ export enum CreditScheme {
 }
 
 export enum DiscountType {
-  PERCENT = 'PERCENT',
+  PERCENT = 'PERCENT',  
   NOMINAL = 'NOMINAL',
 }
 export enum InstructorLevel {
@@ -49,7 +49,7 @@ export class PackageEntity {
   revenue: number;
 
   @Column({ type: 'int', default: 0 })
-  credit: number;
+   credit: number;
 
   @Column({ type: 'int', default: 0 })
   price: number;

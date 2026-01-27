@@ -164,10 +164,10 @@ export class CreditService {
     }
   }
 
-  @Cron('0 0 * * *') 
+  @Cron('0 0 * * *')
   async rechargeUnlimitedCredits() {
     const today = new Date();
- console.log(today)
+    console.log(today);
     const unlimitedCredits =
       await this.CreditsRepository.findUnlimitedActiveCredits();
 

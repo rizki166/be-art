@@ -61,24 +61,28 @@ export class BookingClassService {
     userId: number,
     classId: number,
   ) {
-    const creditUnlimited =
-      await this.creditRepo.findFirstUnlimitedInactiveByUser(userId);
+    const inactiveCredit =
+      await this.creditRepo.findFirstInactiveByUser(userId);
 
-    if (creditUnlimited) {
-      creditUnlimited.is_active = true;
-      creditUnlimited.activated_at = new Date();
+    if (inactiveCredit) {
+      inactiveCredit.is_active = true;
+      inactiveCredit.activated_at = new Date();
 
       const pkg = await this.paclkageRepository.findById(
-        creditUnlimited.package_id,
+        inactiveCredit.package_id,
       );
 
       const expiredDate = new Date();
       expiredDate.setDate(expiredDate.getDate() + (pkg?.validity || 30));
 
-      creditUnlimited.expired_at = expiredDate;
-      creditUnlimited.remaining_credit = 1;
+      inactiveCredit.expired_at = expiredDate;
 
-      await this.creditRepo.save(creditUnlimited);
+      // khusus unlimited, kasih 1 credit dummy buat validasi
+      if (pkg?.creditScheme === CreditScheme.UNLIMITED) {
+        inactiveCredit.remaining_credit = 1;
+      }
+
+      await this.creditRepo.save(inactiveCredit);
     }
 
     const kelas = await queryRunner.manager

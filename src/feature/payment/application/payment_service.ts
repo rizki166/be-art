@@ -452,11 +452,14 @@ export class PaymentService {
       const credit = queryRunner.manager.create(CreditEntity, {
         user_id: payment.user_id,
         package_id: pkg.id,
+
         remaining_credit: isUnlimited ? 0 : pkg.credit,
         total_credit: isUnlimited ? 0 : pkg.credit,
-        expired_at: isUnlimited ? undefined : expiredDate,
-        is_active: isUnlimited ? false : true,
-        activated_at: isUnlimited ? undefined : new Date(),
+
+        is_active: false,
+        activated_at: undefined,
+        expired_at: undefined,
+
         payment_id: payment.id,
       });
 
