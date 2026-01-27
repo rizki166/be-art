@@ -30,4 +30,5 @@ export interface CreditsRepository {
   findFirstUnlimitedInactiveByUser(
     userId: number,
   ): Promise<CreditEntity | null>;
+  findFirstInactiveByUser(userId: number): Promise<CreditEntity | null>;
 }

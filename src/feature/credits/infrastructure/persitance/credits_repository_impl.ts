@@ -3,6 +3,7 @@ import { IsNull, MoreThan, Repository } from 'typeorm';
 import { CreditsRepository } from '../../domain/repository/credits_repository';
 import { CreditEntity } from '../../domain/model/entities/credits_entity';
 import { CreditsResponse } from '../../domain/model/response/credits_response';
+import { CreditScheme } from 'src/feature/package/domain/model/entities/package_entity';
 // import { CreditsRepository } from './credits.repository';
 // import { CreditEntity } from '../model/entities/credits_entity';
 
@@ -83,12 +84,25 @@ export class CreditsRepositoryImpl implements CreditsRepository {
     });
   }
 
+  // async findActiveCreditsByUser(userId: number): Promise<CreditEntity[]> {
+  //   return this.repo.find({
+  //     where: {
+  //       user_id: userId,
+  //       expired_at: MoreThan(new Date()),
+  //       remaining_credit: MoreThan(0),
+  //     },
+  //   });
+  // }
   async findActiveCreditsByUser(userId: number): Promise<CreditEntity[]> {
     return this.repo.find({
       where: {
         user_id: userId,
+        is_active: true,
         expired_at: MoreThan(new Date()),
-        remaining_credit: MoreThan(0),
+      },
+      relations: ['package'],
+      order: {
+        created_at: 'ASC',
       },
     });
   }
@@ -123,13 +137,15 @@ export class CreditsRepositoryImpl implements CreditsRepository {
   }
 
   async findUnlimitedActiveCredits(): Promise<CreditEntity[]> {
-    return this.repo.find({
-      where: {
-        expired_at: MoreThan(new Date()),
-        remaining_credit: 0,
-      },
-      relations: ['package'],
-    });
+    return this.repo
+      .createQueryBuilder('credit')
+      .leftJoinAndSelect('credit.package', 'package')
+      .where('credit.expired_at > :now', { now: new Date() })
+      .andWhere('credit.remaining_credit = 0')
+      .andWhere('package.creditScheme = :scheme', {
+        scheme: CreditScheme.UNLIMITED,
+      })
+      .getMany();
   }
 
   async findFirstUnlimitedInactiveByUser(
@@ -140,6 +156,18 @@ export class CreditsRepositoryImpl implements CreditsRepository {
         user_id: userId,
         is_active: false,
         expired_at: IsNull(),
+      },
+      relations: ['package'],
+    });
+  }
+  async findFirstInactiveByUser(userId: number): Promise<CreditEntity | null> {
+    return this.repo.findOne({
+      where: {
+        user_id: userId,
+        is_active: false,
+      },
+      order: {
+        created_at: 'ASC',
       },
       relations: ['package'],
     });
