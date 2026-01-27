@@ -1,5 +1,8 @@
 import { InjectRepository } from '@nestjs/typeorm';
-import { PackageEntity } from '../../domain/model/entities/package_entity';
+import {
+  CreditScheme,
+  PackageEntity,
+} from '../../domain/model/entities/package_entity';
 import { PackageRepository } from '../../domain/repository/package_repository';
 import { Injectable } from '@nestjs/common';
 import { getEntityManager } from 'src/shared/provider/transaction_provider';
@@ -94,60 +97,71 @@ export class PackageRepositoryImpl implements PackageRepository {
     return this.repo.save(entity);
   }
   async findMemberPackages(userId: number) {
-    const payments = await this.paymentRepo.find({
-      where: {
-        user_id: userId,
-        status: 'success',
-      },
-      relations: ['package'],
-      order: { created_at: 'DESC' },
-    });
+  // ambil semua credit user, termasuk relasi package
+  const credits = await this.creditRepo.find({
+    where: { user_id: userId },
+    relations: ['package'],
+    order: { expired_at: 'DESC' },
+  });
 
-    if (!payments.length) return [];
+  if (!credits.length) return [];
 
-    const now = new Date();
-    const packages: MemberPackageResponse[] = [];
+  const now = new Date();
+  const packages: MemberPackageResponse[] = [];
 
-    for (const payment of payments) {
-      const credits = await this.creditRepo.find({
-        where: {
-          user_id: userId,
-          package: { id: payment.package_id },
-        },
-        order: { expired_at: 'DESC' },
-      });
+  // group by package_id
+  const groupedCredits = new Map<number, CreditEntity[]>();
 
-      if (!credits.length) continue;
+  for (const credit of credits) {
+    const pkgId = credit.package_id;
+    if (!pkgId) continue;
 
-      const totalCredit = credits.reduce((sum, c) => sum + c.total_credit, 0);
-      const remainingCredit = credits.reduce(
-        (sum, c) => sum + c.remaining_credit,
-        0,
-      );
-      const latestExpired = credits[0].expired_at;
-
-      packages.push({
-        package_id: payment.package.id,
-        package_name: payment.package.name,
-        credit: payment.package.credit,
-        validity: payment.package.validity,
-        total_credit: totalCredit,
-        remaining_credit: remainingCredit,
-        price: payment.package.price,
-        discount: payment.package.discount,
-        discount_type: payment.package.discount_type,
-        final_price: payment.package.final_price,
-        expired_at: latestExpired,
-        is_trial: payment.package.is_trial,
-        typePackage: payment.package.typePackage,
-        instructorLevel: payment.package.instructorLevel,
-        description: payment.package.description,
-        creditScheme: payment.package.creditScheme,
-        status:
-          latestExpired > now && remainingCredit > 0 ? 'ACTIVE' : 'EXPIRED',
-      });
+    if (!groupedCredits.has(pkgId)) {
+      groupedCredits.set(pkgId, []);
     }
 
-    return packages;
+    groupedCredits.get(pkgId)!.push(credit);
   }
+
+  // proses per package
+  for (const [pkgId, pkgCredits] of groupedCredits) {
+    const latestCredit = pkgCredits[0]; // expired_at sudah DESC
+    const pkg = latestCredit.package;
+
+    const totalCredit = pkgCredits.reduce((sum, c) => sum + c.total_credit, 0);
+    const remainingCredit = pkgCredits.reduce(
+      (sum, c) => sum + c.remaining_credit,
+      0,
+    );
+    const latestExpired = latestCredit.expired_at;
+
+    const isUnlimited = pkg.creditScheme === CreditScheme.UNLIMITED;
+
+    const isActive =
+      latestExpired > now && (isUnlimited ? true : remainingCredit > 0);
+
+    packages.push({
+      package_id: pkg.id,
+      package_name: pkg.name,
+      credit: totalCredit,
+      validity: pkg.validity,
+      total_credit: totalCredit,
+      remaining_credit: remainingCredit,
+      price: pkg.price,
+      discount: pkg.discount,
+      discount_type: pkg.discount_type,
+      final_price: pkg.final_price,
+      expired_at: latestExpired,
+      is_trial: pkg.is_trial,
+      typePackage: pkg.typePackage,
+      instructorLevel: pkg.instructorLevel,
+      description: pkg.description,
+      creditScheme: pkg.creditScheme,
+      status: isActive ? 'ACTIVE' : 'EXPIRED',
+    });
+  }
+
+  return packages;
+}
+
 }

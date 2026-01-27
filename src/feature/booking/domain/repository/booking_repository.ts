@@ -22,4 +22,6 @@ export interface BookingClassRepository {
     id: number,
     data: Partial<BookingClassEntity>,
   ): Promise<BookingClassEntity>;
+
+  
 }

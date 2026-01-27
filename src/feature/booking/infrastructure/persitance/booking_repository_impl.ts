@@ -16,7 +16,7 @@ export class BookingClassRepositoryImpl implements BookingClassRepository {
     return this.repo.find({
       relations: ['user', 'class'],
       order: {
-        created_at: 'DESC', 
+        created_at: 'DESC',
       },
     });
   }
@@ -117,4 +117,6 @@ export class BookingClassRepositoryImpl implements BookingClassRepository {
     // Save the updated booking entity
     return this.repo.save(booking);
   }
+
+  
 }
