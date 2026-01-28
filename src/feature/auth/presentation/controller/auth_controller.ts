@@ -69,7 +69,7 @@ export class AuthController {
 
   @Post('request-reset-password')
   requestReset(@Body() dto: RequestResetPasswordDto) {
-    return this.authService.requestResetPassword(dto.email);
+    return this.authService.requestResetPasswordByEmail(dto.email);
   }
 
   @Post('reset-password')
@@ -79,11 +79,8 @@ export class AuthController {
 
   @UseGuards(AuthGuard)
   @Post('signature')
-  async saveSignature(
-    @Req() req, 
-    @Body() body: { signature: string },
-  ) {
-    const userId = req.user.id; 
+  async saveSignature(@Req() req, @Body() body: { signature: string }) {
+    const userId = req.user.id;
 
     if (!body.signature) throw new BadRequestException('TTD wajib diisi');
 
