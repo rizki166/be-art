@@ -11,11 +11,11 @@ export interface UserRepository {
   create(data: RegisterUserRequest): Promise<UserEntity | null>;
   update(data: UpdateUserRequest, id: number): Promise<UserEntity | null>;
   removeById(id: number): Promise<void>;
-  findByEmail(email: string): Promise<UserEntity | null>;
   save(data: UserEntity): Promise<UserEntity>;
   findAllUsersWithCreditsAndPayments(): Promise<UserEntity[]>;
   findUserByIdWithCreditsAndPayments(id: number): Promise<UserEntity | null>;
   findUserByIdWithSummary(userId: number): Promise<UserEntity | null>;
   findByResetToken(token: string): Promise<UserEntity | null>;
   deleteProfileImage(userId: number): Promise<UserEntity>;
+  findByEmail(email: string): Promise<UserEntity | null>;
 }
