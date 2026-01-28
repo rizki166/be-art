@@ -253,7 +253,7 @@ export class AuthService {
     }
 
     const user = await this.usersService.findByResetToken(token);
-    if (!user) throw new NotFoundException('Token tidak valid');
+    if (!user) throw new BadRequestException('Token tidak valid');
 
     if (
       !user.reset_password_expired_at ||
@@ -270,16 +270,10 @@ export class AuthService {
   }
 
   private async sendResetEmail(email: string, token: string) {
-    if (!email || email.trim() === '') {
-      console.warn('Email kosong, tidak dikirim');
-      return;
-    }
-
     try {
-     
       const transporter = nodemailer.createTransport({
         host: process.env.HOST_EMAIL,
-        port: Number(process.env.PORT_IMAP),
+        port: Number(process.env.PORT_SMTP),
         secure: true, 
         auth: {
           user: process.env.USERNAME_EMAIL,
@@ -290,20 +284,23 @@ export class AuthService {
         debug: true,
       });
 
-      const verify = await transporter.verify();
+      await transporter.verify(); 
 
       const resetLink = `${process.env.FRONTEND_URL}/auth/reset-password?token=${token}`;
 
-      const info = await transporter.sendMail({
+      await transporter.sendMail({
         from: `"Pilates Support" <${process.env.USERNAME_EMAIL}>`,
         to: email,
         subject: 'Reset Password Pilates',
-        html: `<p>Klik link berikut untuk reset password (berlaku 15 menit):</p>
-               <a href="${resetLink}">${resetLink}</a>`,
+        html: `
+          <p>Klik link berikut untuk reset password (berlaku 15 menit):</p>
+          <a href="${resetLink}">${resetLink}</a>
+        `,
       });
 
-    } catch (error) {
-      console.error('Gagal kirim email reset password:', error);
+      console.log(`Email reset password berhasil dikirim ke ${email}`);
+    } catch (err) {
+      console.error('Gagal kirim email reset password:', err);
       throw new BadRequestException('Gagal mengirim email reset password');
     }
   }
