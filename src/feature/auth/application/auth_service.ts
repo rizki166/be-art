@@ -16,7 +16,8 @@ import { UserResponse } from '../domain/model/response/user_response';
 import { jwtConstants } from '../../../shared/constant/variable';
 import { UserRole } from '../domain/model/enum/user_role';
 import { UserStatus } from '../domain/model/entities/enum';
-
+import * as bcrypt from 'bcrypt';
+import * as nodemailer from 'nodemailer';
 import * as fs from 'fs';
 import * as path from 'path';
 
@@ -147,55 +148,55 @@ export class AuthService {
     };
   }
 
-  async requestResetPassword(email: string) {
-    const user = await this.usersService.findByEmail(email);
+  // async requestResetPassword(email: string) {
+  //   const user = await this.usersService.findByEmail(email);
 
-    if (!user) {
-      return { message: 'If email exists, reset link sent' };
-    }
+  //   if (!user) {
+  //     return { message: 'If email exists, reset link sent' };
+  //   }
 
-    const token = await this.jwtService.signAsync(
-      { id: user.id },
-      {
-        secret: process.env.JWT_SECRET,
-        expiresIn: '15m',
-      },
-    );
+  //   const token = await this.jwtService.signAsync(
+  //     { id: user.id },
+  //     {
+  //       secret: process.env.JWT_SECRET,
+  //       expiresIn: '15m',
+  //     },
+  //   );
 
-    const expiredAt = new Date(Date.now() + 15 * 60 * 1000);
+  //   const expiredAt = new Date(Date.now() + 15 * 60 * 1000);
 
-    await this.usersService.saveResetToken(user.id, token, expiredAt);
+  //   await this.usersService.saveResetToken(user.id, token, expiredAt);
 
-    return { message: 'If email exists, reset link sent' };
-  }
+  //   return { message: 'If email exists, reset link sent' };
+  // }
 
-  async resetPassword(token: string, newPassword: string) {
-    try {
-      await this.jwtService.verifyAsync(token, {
-        secret: process.env.JWT_SECRET,
-      });
-    } catch {
-      throw new BadRequestException('Invalid or expired token');
-    }
+  // async resetPassword(token: string, newPassword: string) {
+  //   try {
+  //     await this.jwtService.verifyAsync(token, {
+  //       secret: process.env.JWT_SECRET,
+  //     });
+  //   } catch {
+  //     throw new BadRequestException('Invalid or expired token');
+  //   }
 
-    const user = await this.usersService.findByResetToken(token);
-    if (!user) throw new NotFoundException('Invalid token');
+  //   const user = await this.usersService.findByResetToken(token);
+  //   if (!user) throw new NotFoundException('Invalid token');
 
-    if (
-      !user.reset_password_expired_at ||
-      user.reset_password_expired_at < new Date()
-    ) {
-      throw new BadRequestException('Token expired');
-    }
+  //   if (
+  //     !user.reset_password_expired_at ||
+  //     user.reset_password_expired_at < new Date()
+  //   ) {
+  //     throw new BadRequestException('Token expired');
+  //   }
 
-    user.password = await EncryptExt.hashPassword(newPassword);
-    user.reset_password_token = undefined;
-    user.reset_password_expired_at = undefined;
+  //   user.password = await EncryptExt.hashPassword(newPassword);
+  //   user.reset_password_token = undefined;
+  //   user.reset_password_expired_at = undefined;
 
-    await this.usersService.save(user);
+  //   await this.usersService.save(user);
 
-    return { message: 'Password reset successfully' };
-  }
+  //   return { message: 'Password reset successfully' };
+  // }
 
   async saveUserSignature(userId: number, signatureBase64: string) {
     const user = await this.usersService.findById(userId);
@@ -214,5 +215,96 @@ export class AuthService {
     user.isActive = UserStatus.ACTIVE;
 
     return this.usersService.save(user);
+  }
+  async requestResetPasswordByEmail(email: string) {
+    if (!email || email.trim() === '') {
+      throw new BadRequestException('Email tidak boleh kosong');
+    }
+
+    const user = await this.usersService.findByEmail(email.trim());
+    if (!user) {
+      return {
+        message: 'Jika email terdaftar, link reset password sudah dikirim',
+      };
+    }
+
+    const token = await this.jwtService.signAsync(
+      { id: user.id },
+      { secret: process.env.JWT_SECRET, expiresIn: '15m' },
+    );
+
+    const expiredAt = new Date(Date.now() + 15 * 60 * 1000);
+    await this.usersService.saveResetToken(user.id, token, expiredAt);
+
+    await this.sendResetEmail(user.email!, token);
+
+    return {
+      message: 'Jika email terdaftar, link reset password sudah dikirim',
+    };
+  }
+
+  async resetPassword(token: string, newPassword: string) {
+    try {
+      await this.jwtService.verifyAsync(token, {
+        secret: process.env.JWT_SECRET,
+      });
+    } catch {
+      throw new BadRequestException('Token tidak valid atau sudah kadaluarsa');
+    }
+
+    const user = await this.usersService.findByResetToken(token);
+    if (!user) throw new NotFoundException('Token tidak valid');
+
+    if (
+      !user.reset_password_expired_at ||
+      user.reset_password_expired_at < new Date()
+    ) {
+      throw new BadRequestException('Token sudah kadaluarsa');
+    }
+
+    user.password = await bcrypt.hash(newPassword, 10);
+    user.reset_password_token = undefined;
+    user.reset_password_expired_at = undefined;
+
+    return this.usersService.save(user);
+  }
+
+  private async sendResetEmail(email: string, token: string) {
+    if (!email || email.trim() === '') {
+      console.warn('Email kosong, tidak dikirim');
+      return;
+    }
+
+    try {
+     
+      const transporter = nodemailer.createTransport({
+        host: process.env.HOST_EMAIL,
+        port: Number(process.env.PORT_IMAP),
+        secure: true, 
+        auth: {
+          user: process.env.USERNAME_EMAIL,
+          pass: process.env.PASSWORD_EMAIL,
+        },
+        tls: { rejectUnauthorized: false },
+        logger: true,
+        debug: true,
+      });
+
+      const verify = await transporter.verify();
+
+      const resetLink = `${process.env.FRONTEND_URL}/auth/reset-password?token=${token}`;
+
+      const info = await transporter.sendMail({
+        from: `"Pilates Support" <${process.env.USERNAME_EMAIL}>`,
+        to: email,
+        subject: 'Reset Password Pilates',
+        html: `<p>Klik link berikut untuk reset password (berlaku 15 menit):</p>
+               <a href="${resetLink}">${resetLink}</a>`,
+      });
+
+    } catch (error) {
+      console.error('Gagal kirim email reset password:', error);
+      throw new BadRequestException('Gagal mengirim email reset password');
+    }
   }
 }
