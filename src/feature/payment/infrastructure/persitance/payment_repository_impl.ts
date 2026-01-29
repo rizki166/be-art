@@ -1,8 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Between, Repository } from 'typeorm';
 import { PaymentEntity } from '../../domain/model/entities/payment_entity';
 import { PaymentRepository } from '../../domain/repository/payment_repository';
+import dayjs from 'dayjs';
 
 @Injectable()
 export class PaymentRepositoryImpl implements PaymentRepository {
@@ -112,4 +113,19 @@ export class PaymentRepositoryImpl implements PaymentRepository {
   //     .andWhere('created_at < :date', { date: new Date() })
   //     .execute();
   // }
+  async findLatestByDate(date: string): Promise<PaymentEntity | null> {
+  const start = dayjs(date).startOf('day').toDate();
+  const end = dayjs(date).endOf('day').toDate();
+
+  return this.repo.findOne({
+    where: {
+      created_at: Between(start, end),
+    },
+    order: {
+      created_at: 'DESC',
+    },
+  });
 }
+
+  }
+

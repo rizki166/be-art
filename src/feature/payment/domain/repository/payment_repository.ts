@@ -19,4 +19,6 @@ export interface PaymentRepository {
     packageId: number,
   ): Promise<PaymentEntity | null>;
   // markCompletedBefore(): Promise<void>;
+
+  findLatestByDate(date: string): Promise<PaymentEntity | null>;
 }
