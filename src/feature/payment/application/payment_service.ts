@@ -36,6 +36,7 @@ import { InvoiceEntity } from 'src/feature/invoice/domain/model/entities/invoice
 import { UserRepository } from 'src/feature/auth/domain/repository/user_repository';
 import { ConfigService } from '@nestjs/config';
 import { Cron, CronExpression } from '@nestjs/schedule';
+import dayjs from 'dayjs';
 @Injectable()
 export class PaymentService {
   private readonly logger = new Logger(PaymentService.name);
@@ -58,6 +59,21 @@ export class PaymentService {
     @Inject(CREDIT_ACTIVITY_REPOSITORY)
     private readonly creditActivityRepository: CreditActivityRepository,
   ) {}
+
+  async generateTransactionId(): Promise<string> {
+    const today = dayjs().format('YYYYMMDD');
+
+    const lastPayment = await this.paymentRepository.findLatestByDate(today);
+
+    let sequence = 1;
+
+    if (lastPayment) {
+      const lastSeq = Number(lastPayment.transaction_id!.split('-')[2]);
+      sequence = lastSeq + 1;
+    }
+
+    return `TRX-${today}-${String(sequence).padStart(4, '0')}`;
+  }
 
   private buildBaseUrls(req: any) {
     const protocol =
@@ -138,7 +154,7 @@ export class PaymentService {
     await this.validateTrialPackage(targetUser.id, pkg);
 
     const payment = this.paymentRepository.create({
-      transaction_id: `TRX-${Date.now()}`,
+      transaction_id: await this.generateTransactionId(),
       user_id: targetUser.id,
       name_in_card: dto.name_in_card || targetUser.name || 'Customer',
       package_id: pkg.id,
@@ -248,7 +264,7 @@ export class PaymentService {
     if (!pkg) throw new NotFoundException('Package not found');
     await this.validateTrialPackage(targetUser.id, pkg);
     const payment = this.paymentRepository.create({
-      transaction_id: `TRX-${Date.now()}`,
+      transaction_id: await this.generateTransactionId(),
       user_id: targetUser.id,
       package_id: pkg.id,
       name_in_card: dto.name_in_card || targetUser.name || 'Customer',
@@ -318,7 +334,7 @@ export class PaymentService {
     await this.validateTrialPackage(userId, pkg);
 
     const payment = this.paymentRepository.create({
-      transaction_id: `TRX-${Date.now()}`,
+      transaction_id: await this.generateTransactionId(),
       user_id: userId,
       name_in_card: user.name || 'Customer',
       package_id: pkg.id,
