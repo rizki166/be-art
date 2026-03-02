@@ -14,15 +14,20 @@ export class PaymentCronService {
     @Inject(PAYMENT_REPOSITORY)
     private readonly paymentRepository: PaymentRepository,
   ) {}
+
   private readonly transporter = nodemailer.createTransport({
-    host: process.env.HOST_EMAIL,
-    port: Number(process.env.PORT_SMTP ?? 587),
-    secure: Number(process.env.PORT_SMTP) === 465, 
-    auth: {
-      user: process.env.USERNAME_EMAIL,
-      pass: process.env.PASSWORD_EMAIL,
-    },
-  });
+  host: process.env.HOST_EMAIL,
+  port: Number(process.env.PORT_SMTP),
+  secure: true,
+  auth: {
+    user: process.env.USERNAME_EMAIL,
+    pass: process.env.PASSWORD_EMAIL,
+  },
+  tls: { rejectUnauthorized: false },
+  logger: true,
+  debug: true,
+});
+
   @Cron('* * * * *') 
   async handleDailyReport() {
     try {
@@ -36,19 +41,19 @@ export class PaymentCronService {
   private async sendEmail(total: number, byMethod: any[]) {
     console.log('Masuk sendEmail');
 
-    const transporter = nodemailer.createTransport({
-      host: process.env.HOST_EMAIL,
-      port: Number(process.env.PORT_SMTP),
-      secure: false, 
-      auth: {
-        user: process.env.USERNAME_EMAIL,
-        pass: process.env.PASSWORD_EMAIL,
-      },
-      tls: { rejectUnauthorized: false },
-    });
+    // const transporter = nodemailer.createTransport({
+    //   host: process.env.HOST_EMAIL,
+    //   port: Number(process.env.PORT_SMTP),
+    //   secure: false, 
+    //   auth: {
+    //     user: process.env.USERNAME_EMAIL,
+    //     pass: process.env.PASSWORD_EMAIL,
+    //   },
+    //   tls: { rejectUnauthorized: false },
+    // });
 
     console.log('Verify SMTP...');
-    await transporter.verify();
+    await this.transporter.verify();
     console.log('SMTP VERIFIED');
 
     const methodList = byMethod
@@ -62,7 +67,7 @@ export class PaymentCronService {
 
     console.log('Kirim email sekarang...');
 
-    await transporter.sendMail({
+    await this.transporter.sendMail({
       from: `"Mira Pilates System" <${process.env.USERNAME_EMAIL}>`,
       to: 'rizkimuhamad953@gmail.com',
       subject: 'Daily Payment Report',
