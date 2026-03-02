@@ -8,8 +8,9 @@ import { PaymentRepositoryImpl } from '../../infrastructure/persitance/payment_r
 import { PackageModule } from 'src/feature/package/presentation/module/package_module';
 import { CreditModule } from 'src/feature/credits/presentation/module/credits_module';
 import { UserModule } from 'src/feature/auth/presentation/module/user_module';
-import { EmailService } from '../../application/email_service';
 import { PaymentCronService } from '../../application/payment_cron';
+import { EmailService } from '../../application/email_service';
+// import { PaymentCronService } from '../../application/payment_cron';
 
 @Module({
   imports: [

@@ -1,10 +1,10 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
+import * as nodemailer from 'nodemailer';
 import {
   PAYMENT_REPOSITORY,
   PaymentRepository,
 } from '../domain/repository/payment_repository';
-import { EmailService } from './email_service';
 
 @Injectable()
 export class PaymentCronService {
@@ -13,24 +13,67 @@ export class PaymentCronService {
   constructor(
     @Inject(PAYMENT_REPOSITORY)
     private readonly paymentRepository: PaymentRepository,
-    private readonly emailService: EmailService,
   ) {}
-
-  @Cron('* * * * *')
-  async sendDailyReport() {
+  private readonly transporter = nodemailer.createTransport({
+    host: process.env.HOST_EMAIL,
+    port: Number(process.env.PORT_SMTP ?? 587),
+    secure: Number(process.env.PORT_SMTP) === 465, 
+    auth: {
+      user: process.env.USERNAME_EMAIL,
+      pass: process.env.PASSWORD_EMAIL,
+    },
+  });
+  @Cron('* * * * *') 
+  async handleDailyReport() {
     try {
-      this.logger.log('Running daily payment report cron...');
-
-      const summary = await this.paymentRepository.getTodaySummary();
-
-      await this.emailService.sendDailyReport(
-        summary.total,
-        summary.byMethod,
-      );
-
-      this.logger.log('Daily payment report sent successfully.');
+      const summary = await this.paymentRepository.getTodaySummary(); 
+      await this.sendEmail(summary.total, summary.byMethod);
     } catch (error) {
-      this.logger.error('Failed to send daily payment report', error);
+      this.logger.error(error);
     }
+  }
+
+  private async sendEmail(total: number, byMethod: any[]) {
+    console.log('Masuk sendEmail');
+
+    const transporter = nodemailer.createTransport({
+      host: process.env.HOST_EMAIL,
+      port: Number(process.env.PORT_SMTP),
+      secure: false, 
+      auth: {
+        user: process.env.USERNAME_EMAIL,
+        pass: process.env.PASSWORD_EMAIL,
+      },
+      tls: { rejectUnauthorized: false },
+    });
+
+    console.log('Verify SMTP...');
+    await transporter.verify();
+    console.log('SMTP VERIFIED');
+
+    const methodList = byMethod
+      ?.map(
+        (m) =>
+          `<li><b>${m.payment_method?.toUpperCase()}</b>: Rp ${m.total?.toLocaleString(
+            'id-ID',
+          )}</li>`,
+      )
+      .join('') || '<li>Tidak ada data</li>';
+
+    console.log('Kirim email sekarang...');
+
+    await transporter.sendMail({
+      from: `"Mira Pilates System" <${process.env.USERNAME_EMAIL}>`,
+      to: 'rizkimuhamad953@gmail.com',
+      subject: 'Daily Payment Report',
+      html: `
+        <h2>Laporan Pendapatan Hari Ini</h2>
+        <p><b>Total:</b> Rp ${total?.toLocaleString('id-ID')}</p>
+        <h3>Breakdown Pembayaran:</h3>
+        <ul>${methodList}</ul>
+      `,
+    });
+
+    console.log('sendMail SUCCESS');
   }
 }
