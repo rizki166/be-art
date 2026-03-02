@@ -45,15 +45,15 @@ export class PaymentController {
     };
   } 
 
-  // @Get('send-daily-report')
-  // // @UseGuards(AuthGuard, AdminGuard)
-  // async sendDailyReport(
-  //   // @Query('total') total: number,
-  //   // @Query('byMethod') byMethod: any,
-  // ) {
-  //   // @Param('id', ParseIntPipe) id: number
-  //   return this.paymentService.sendDailyReport( );
-  // }
+  @Get('send-daily-report')
+  // @UseGuards(AuthGuard, AdminGuard)
+  async sendDailyReport(
+    // @Query('total') total: number,
+    // @Query('byMethod') byMethod: any,
+  ) {
+    // @Param('id', ParseIntPipe) id: number
+    return this.paymentService.handleDailyReport( );
+  }
 
     @Post('admin/duitku')
     @UseGuards(AuthGuard, AdminGuard)
