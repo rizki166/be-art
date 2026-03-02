@@ -37,6 +37,8 @@ import { UserRepository } from 'src/feature/auth/domain/repository/user_reposito
 import { ConfigService } from '@nestjs/config';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import dayjs from 'dayjs';
+import { EmailService } from './email_service';
+import { PaymentCronService } from './payment_cron';
 @Injectable()
 export class PaymentService {
   private readonly logger = new Logger(PaymentService.name);
@@ -55,9 +57,13 @@ export class PaymentService {
 
     @Inject('USER_REPOSITORY')
     private readonly userRepository: UserRepository,
+       
 
     @Inject(CREDIT_ACTIVITY_REPOSITORY)
     private readonly creditActivityRepository: CreditActivityRepository,
+
+     private readonly paymentCronService: PaymentCronService,
+    
   ) {}
 
   async generateTransactionId(): Promise<string> {
@@ -591,4 +597,32 @@ export class PaymentService {
   //   this.logger.log('Running cron job: expire pending payments');
   //   this.expirePendingPayments();
   // }
+ async getTodayTotal(): Promise<number> {
+  const result = await this.dataSource
+    .getRepository(PaymentEntity)
+    .createQueryBuilder('p')
+    .select('SUM(p.amount)', 'total')
+    .where('DATE(p.created_at) = CURDATE()')
+    .andWhere('p.status = :status', { status: 'success' })
+    .getRawOne();
+
+  return Number(result?.total) || 0;
+}async getTodayByMethod(): Promise<any[]> {
+  return this.dataSource
+    .getRepository(PaymentEntity)
+    .createQueryBuilder('p')
+    .select('p.payment_method', 'payment_method')
+    .addSelect('SUM(p.amount)', 'total')
+    .where('DATE(p.created_at) = CURDATE()')
+    .andWhere('p.status = :status', { status: 'success' })
+    .groupBy('p.payment_method')
+    .getRawMany();
+}
+
+// async sendDailyReport() {
+//   const total = await this.getTodayTotal();
+//   const byMethod = await this.getTodayByMethod();
+
+//   await this.paymentCronService.handleDailyReport(total, byMethod);
+// }
 }

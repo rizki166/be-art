@@ -43,7 +43,17 @@ export class PaymentController {
       message: 'Payment created successfully',
       data: result,
     };
-  }
+  } 
+
+  // @Get('send-daily-report')
+  // // @UseGuards(AuthGuard, AdminGuard)
+  // async sendDailyReport(
+  //   // @Query('total') total: number,
+  //   // @Query('byMethod') byMethod: any,
+  // ) {
+  //   // @Param('id', ParseIntPipe) id: number
+  //   return this.paymentService.sendDailyReport( );
+  // }
 
     @Post('admin/duitku')
     @UseGuards(AuthGuard, AdminGuard)
