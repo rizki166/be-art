@@ -17,5 +17,5 @@ services:
     ports:
       - '${DOCKER_PORT}:3000'
     volumes:
-      - .:/app
+      - ./public:/app/public
     network_mode: "host"
