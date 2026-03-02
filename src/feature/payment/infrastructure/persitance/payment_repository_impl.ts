@@ -127,5 +127,33 @@ export class PaymentRepositoryImpl implements PaymentRepository {
   });
 }
 
+async getTodaySummary() {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  const totalResult = await this.repo
+    .createQueryBuilder('p')
+    .select('SUM(p.amount)', 'total')
+    .where('p.status = :status', { status: 'success' })
+    .andWhere('p.created_at >= :today', { today })
+    .getRawOne();
+
+  const byMethod = await this.repo
+    .createQueryBuilder('p')
+    .select('p.payment_method', 'payment_method')
+    .addSelect('SUM(p.amount)', 'total')
+    .where('p.status = :status', { status: 'success' })
+    .andWhere('p.created_at >= :today', { today })
+    .groupBy('p.payment_method')
+    .getRawMany();
+
+  return {
+    total: Number(totalResult?.total || 0),
+    byMethod: byMethod.map((item) => ({
+      payment_method: item.payment_method,
+      total: Number(item.total),
+    })),
+  };
+}
   }
 

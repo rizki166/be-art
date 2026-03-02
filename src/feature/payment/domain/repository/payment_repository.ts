@@ -21,4 +21,9 @@ export interface PaymentRepository {
   // markCompletedBefore(): Promise<void>;
 
   findLatestByDate(date: string): Promise<PaymentEntity | null>;
+  getTodaySummary(): Promise<{
+    total: number;
+    byMethod: { payment_method: string; total: number }[];
+  }>;
+
 }
