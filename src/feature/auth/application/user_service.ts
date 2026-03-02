@@ -34,8 +34,8 @@ export class UserService {
     return this.usersRepository.findMe();
   }
 
-  findByEmail(email: string): Promise<UserEntity | null> {
-    return this.usersRepository.findByEmail(email);
+  async findByEmail(email: string): Promise<UserEntity | null> {
+    return await  this.usersRepository.findByEmail(email);
   }
 
   async findAll(): Promise<UserResponse[]> {
