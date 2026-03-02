@@ -43,8 +43,8 @@ export class UserRepositoryImpl implements UserRepository {
     return UserResponse.convertFromEntity(user);
   }
 
-  findByEmail(email: string): Promise<UserEntity | null> {
-    return this.repo.findOne({ where: { email } });
+  async findByEmail(email: string): Promise<UserEntity | null> {
+    return await this.repo.findOne({ where: { email } });
   }
   
   async findAllUsersWithCreditsAndPayments(): Promise<UserEntity[]> {

@@ -2,6 +2,12 @@
   "version": "2.0.0",
   "tasks": [
     {
+      "label": "replace-env-local",
+      "command": "./scripts/replace_env.sh",
+      "args": ["local"],
+      "type": "shell"
+    },
+    {
       "label": "replace-env-development",
       "command": "./scripts/replace_env.sh",
       "args": ["dev"],
