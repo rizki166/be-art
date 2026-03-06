@@ -3,6 +3,17 @@
     "configurations": [
         {
             "type": "node-terminal",
+            "name": "Run Local",
+            "request": "launch",
+            "command": "npm run start:dev",
+            "cwd": "${workspaceFolder}",
+            "preLaunchTask": "replace-env-local",
+            "env": {
+                "PORT": "3000"  // Menetapkan port 3000 untuk local
+            }
+        },
+        {
+            "type": "node-terminal",
             "name": "Run Dev",
             "request": "launch",
             "command": "npm run start:dev",

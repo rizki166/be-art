@@ -8,16 +8,14 @@ env=$1
 # fi
 
 case "$1" in
+"local") INPUT=".env.local"
+;;
 "dev") INPUT=".env.development"
-;;
-"uat") INPUT=".env.uat"
-;;
-"ujicoba") INPUT=".env.ujicoba"
 ;;
 "prod") INPUT=".env.production"
 ;;
 *)
-  echo "Missing arguments [dev|ujicoba|prod]"
+  echo "Missing arguments [dev|local|prod]"
   exit 1
 ;;
 esac

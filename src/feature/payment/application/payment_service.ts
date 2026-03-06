@@ -11,6 +11,7 @@ import {
   PAYMENT_REPOSITORY,
   PaymentRepository,
 } from '../domain/repository/payment_repository';
+import * as nodemailer from 'nodemailer';
 import {
   PACKAGE_REPOSITORY,
   PackageRepository,
@@ -37,6 +38,8 @@ import { UserRepository } from 'src/feature/auth/domain/repository/user_reposito
 import { ConfigService } from '@nestjs/config';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import dayjs from 'dayjs';
+import { EmailService } from './email_service';
+import { PaymentCronService } from './payment_cron';
 @Injectable()
 export class PaymentService {
   private readonly logger = new Logger(PaymentService.name);
@@ -55,9 +58,13 @@ export class PaymentService {
 
     @Inject('USER_REPOSITORY')
     private readonly userRepository: UserRepository,
+       
 
     @Inject(CREDIT_ACTIVITY_REPOSITORY)
     private readonly creditActivityRepository: CreditActivityRepository,
+
+     private readonly paymentCronService: PaymentCronService,
+    
   ) {}
 
   async generateTransactionId(): Promise<string> {
@@ -591,4 +598,99 @@ export class PaymentService {
   //   this.logger.log('Running cron job: expire pending payments');
   //   this.expirePendingPayments();
   // }
+ async getTodayTotal(): Promise<number> {
+  const result = await this.dataSource
+    .getRepository(PaymentEntity)
+    .createQueryBuilder('p')
+    .select('SUM(p.amount)', 'total')
+    .where('DATE(p.created_at) = CURDATE()')
+    .andWhere('p.status = :status', { status: 'success' })
+    .getRawOne();
+
+  return Number(result?.total) || 0;
+}async getTodayByMethod(): Promise<any[]> {
+  return this.dataSource
+    .getRepository(PaymentEntity)
+    .createQueryBuilder('p')
+    .select('p.payment_method', 'payment_method')
+    .addSelect('SUM(p.amount)', 'total')
+    .where('DATE(p.created_at) = CURDATE()')
+    .andWhere('p.status = :status', { status: 'success' })
+    .groupBy('p.payment_method')
+    .getRawMany();
+}
+
+// async sendDailyReport() {
+//   const total = await this.getTodayTotal();
+//   const byMethod = await this.getTodayByMethod();
+
+//   await this.paymentCronService.handleDailyReport(total, byMethod);
+// }
+
+private readonly transporter = nodemailer.createTransport({
+  host: process.env.HOST_EMAIL,
+  port: Number(process.env.PORT_SMTP),
+  secure: true,
+  auth: {
+    user: process.env.USERNAME_EMAIL,
+    pass: process.env.PASSWORD_EMAIL,
+  },
+  tls: { rejectUnauthorized: false },
+  logger: true,
+  debug: true,
+});
+
+  // @Cron('* * * * *') 
+  async handleDailyReport() {
+    try {
+      const summary = await this.paymentRepository.getTodaySummary(); 
+      await this.sendEmail(summary.total, summary.byMethod);
+    } catch (error) {
+      this.logger.error(error);
+    }
+  }
+
+  private async sendEmail(total: number, byMethod: any[]) {
+    console.log('Masuk sendEmail');
+
+    // const transporter = nodemailer.createTransport({
+    //   host: process.env.HOST_EMAIL,
+    //   port: Number(process.env.PORT_SMTP),
+    //   secure: false, 
+    //   auth: {
+    //     user: process.env.USERNAME_EMAIL,
+    //     pass: process.env.PASSWORD_EMAIL,
+    //   },
+    //   tls: { rejectUnauthorized: false },
+    // });
+
+    console.log('Verify SMTP...');
+    await this.transporter.verify();
+    console.log('SMTP VERIFIED');
+
+    const methodList = byMethod
+      ?.map(
+        (m) =>
+          `<li><b>${m.payment_method?.toUpperCase()}</b>: Rp ${m.total?.toLocaleString(
+            'id-ID',
+          )}</li>`,
+      )
+      .join('') || '<li>Tidak ada data</li>';
+
+    console.log('Kirim email sekarang...');
+
+    await this.transporter.sendMail({
+      from: `"Mira Pilates System" <${process.env.USERNAME_EMAIL}>`,
+      to: 'rizkimuhamad953@gmail.com',
+      subject: 'Daily Payment Report',
+      html: `
+        <h2>Laporan Pendapatan Hari Ini</h2>
+        <p><b>Total:</b> Rp ${total?.toLocaleString('id-ID')}</p>
+        <h3>Breakdown Pembayaran:</h3>
+        <ul>${methodList}</ul>
+      `,
+    });
+
+    console.log('sendMail SUCCESS');
+  }
 }

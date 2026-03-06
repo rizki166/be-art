@@ -8,22 +8,14 @@ services:
     container_name: be-mira-pilates-${ENV}
     command: >
       sh -c "
-        rm -rf node_modules package-lock.json &&
-        echo '📦 Installing Library...' && npm install &&
-        echo '🏗️ Building app...' && npm run build &&
-        echo '📦 Migrate Database...' && npm run migrate &&
-        echo '📦 Seeding Database...' && npm run seed &&
-        echo '🚀 Starting app...' && npm run start:prod
+        npm run migrate &&
+        npm run seed &&
+        npm run start:prod
       "
     env_file:
       - .env
     ports:
       - '${DOCKER_PORT}:3000'
     volumes:
-      - .:/app
-    networks:
-      - be-mira-pilates-network
-
-networks:
-  be-mira-pilates-network:
-    driver: bridge
+      - ./public:/app/public
+    network_mode: "host"
