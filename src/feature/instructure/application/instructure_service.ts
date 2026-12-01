@@ -1,24 +1,30 @@
-import { Injectable } from '@nestjs/common';
-import { InstructureRepository } from '../domain/repository/instructure_repository';
+import { Injectable } from "@nestjs/common";
+import { NewsRepository } from "../domain/repository/instructure_repository";
+import { CreateNewsDto } from "../presentation/dto/create";
+import { UpdateNewsDto } from "../presentation/dto/update";
 
 @Injectable()
-export class InstructureService {
-  constructor(private readonly repo: InstructureRepository) {}
+export class NewsService {
+  constructor(private readonly repo: NewsRepository) {}
 
   getAll() {
     return this.repo.findAll();
   }
 
-  create(data: { name?: string; image?: string }) {
-    return this.repo.create(data);
-  }
-  getId(id: number) {
+  getById(id: string) {
     return this.repo.findById(id);
   }
-  update(id: number, data: { name: string; image?: string }) {
-    return this.repo.update(id, data);
+
+
+  create(data: CreateNewsDto & { image?: string }) {
+    return this.repo.create(data);
   }
-  delete(id: number) {
-    return this.repo.delete(id);
+
+  update(id: string, data: UpdateNewsDto & { image?: string }) {
+    return this.repo.update(id as unknown as number, data);
+  }
+
+  delete(id: string) {
+    return this.repo.delete(id as unknown as number);
   }
 }

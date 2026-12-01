@@ -1,19 +1,11 @@
-import {
-  Controller,
-  Get,
-  Post,
-  Body,
-  UploadedFile,
-  Delete,
-  Param,
-  Put,
-} from '@nestjs/common';
-import { InstructureService } from '../../application/instructure_service';
-import { UploadImage } from 'src/shared/interceptor/upload_response_interceptor';
+import { Body, Controller, Delete, Get, Param, Post, Put, UploadedFile } from "@nestjs/common";
+import { NewsService } from "../../application/instructure_service";
+import { UploadImage } from "../../../../shared/interceptor/upload_response_interceptor";
+import { News } from "../../domain/entities/instructure.entity";
 
-@Controller('api/instructure')
-export class InstructureController {
-  constructor(private readonly service: InstructureService) {}
+@Controller("api/news")
+export class NewsController {
+  constructor(private readonly service: NewsService) {}
 
   @Get()
   async getAll() {
@@ -21,26 +13,35 @@ export class InstructureController {
   }
 
   @Post()
-  @UploadImage('uploads/instructure')
+  @UploadImage("uploads/news")
   async create(
-    @Body() body: { name: string },
+    @Body()
+    body: {
+      slug: string;
+      title: string;
+      category: string;
+      description: string;
+      content: string;
+      author: string;
+      seoTitle: string;
+      seoDescription: string;
+      keywords: string[];
+      readTime: string;
+      isPublished: boolean;
+      publishedAt?: Date;
+    },
     @UploadedFile() file?: Express.Multer.File,
   ) {
-    console.log('Body:', body);
-    console.log('File:', file);
-
-    const image = file ? file.filename : null;
     return this.service.create({
-      name: body?.name,
-      image: file ? file.filename : undefined,
+      ...body,
+      image: file?.filename,
     });
   }
-  @Delete(':id')
-  async delete(@Param('id') id: number) {
-    return this.service.delete(Number(id));
+
+  @Delete(":id")
+  async delete(@Param("id") id: string) {
+    return this.service.delete(id);
   }
-  @Put(':id')
-  async update(@Param('id') id: number, @Body() body: { name: string }) {
-    return this.service.update(Number(id), body);
-  }
+
+ 
 }

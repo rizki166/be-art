@@ -1,13 +1,13 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { Instructure } from '../../domain/entities/instructure.entity';
-import { InstructureRepository } from '../../domain/repository/instructure_repository';
-import { InstructureService } from '../../application/instructure_service';
-import { InstructureController } from '../controller/instructure_controller';
+import { News } from '../../domain/entities/instructure.entity';
+import { NewsController } from '../controller/instructure_controller';
+import { NewsService } from '../../application/instructure_service';
+import { NewsRepository } from '../../domain/repository/instructure_repository';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Instructure])],
-  controllers: [InstructureController],
-  providers: [InstructureRepository, InstructureService],
+  imports: [TypeOrmModule.forFeature([News])],
+  controllers: [NewsController],
+  providers: [NewsService, NewsRepository],
 })
 export class InstructureModule {}
